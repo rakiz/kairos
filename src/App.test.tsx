@@ -12,9 +12,10 @@ describe("App", () => {
     },
   );
 
-  it("shows the placeholder section by default", () => {
+  it("shows the empty dossier with the demo action by default", () => {
     render(<App />);
-    expect(screen.getByText("Simulation à venir (Phases 2–3)")).toBeInTheDocument();
+    expect(screen.getByText(/Aucun lot saisi/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Charger le cas type" })).toBeInTheDocument();
   });
 
   it("switches the placeholder content when another tab is clicked", () => {

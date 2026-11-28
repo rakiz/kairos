@@ -23,7 +23,7 @@ import {
 
 const TOP_KEYS = [
   "schemaVersion", "taxYear", "sources", "legalThreshold", "qualifiedPlan", "socialLevies",
-  "flatTax", "capitalGains", "csgDeductible", "incomeTax", "cehr", "espp", "yieldDefaults",
+  "flatTax", "capitalGains", "csgDeductible", "incomeTax", "cehr", "espp", "yieldDefaults", "pedagogy",
   "stressScenarios", "fxRateBasis", "hypotheses",
 ] as const;
 const LOSS = ["realizedCap", "vestBasis"] as const;
@@ -134,6 +134,17 @@ function parseYieldDefaults(value: unknown, path: string): TaxRules["yieldDefaul
   return { securePct: rate("securePct"), mediumPct: rate("mediumPct"), riskyPct: rate("riskyPct") };
 }
 
+// Editorial reading thresholds, not tax parameters (UI sensitisation only).
+function parsePedagogy(value: unknown, path: string): TaxRules["pedagogy"] {
+  const obj = asObject(value, path, ["concentrationAlertRatio"]);
+  return {
+    concentrationAlertRatio: asRate(
+      required(obj, path, "concentrationAlertRatio"),
+      join(path, "concentrationAlertRatio"),
+    ),
+  };
+}
+
 // Top-level parser: every object is strict (unknown keys rejected), every rate in [0, 1].
 export function parseTaxRules(data: unknown): TaxRules {
   const obj: Obj = asObject(data, ROOT, TOP_KEYS);
@@ -177,6 +188,7 @@ export function parseTaxRules(data: unknown): TaxRules {
       ),
     },
     yieldDefaults: parseYieldDefaults(required(obj, ROOT, "yieldDefaults"), "yieldDefaults"),
+    pedagogy: parsePedagogy(required(obj, ROOT, "pedagogy"), "pedagogy"),
     stressScenarios: parseStressScenarios(stress, "stressScenarios"),
     fxRateBasis: asOneOf(required(obj, ROOT, "fxRateBasis"), "fxRateBasis", FX_BASIS),
     hypotheses: parseHypotheses(required(obj, ROOT, "hypotheses"), "hypotheses"),

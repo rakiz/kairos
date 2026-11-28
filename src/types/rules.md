@@ -7,3 +7,6 @@ Types mirroring `config/tax-rules-2026.json` one-to-one, plus the override shape
 - `DeepPartial<T>` is exported as the design §1 contract. `RuleOverrides` does not use it: a whole-array partial cannot express a collection patch, which needs `CollectionOverride`.
 - `EffectiveRules` carries the overridden rules and the dotted paths that changed.
 - Runtime rejection of `schemaVersion` / `taxYear` overrides is the config layer's job; the types only describe the shape.
+
+`pedagogy` (attempt 5.5): editorial reading thresholds, `{ concentrationAlertRatio: number }`. Added
+additively to `TaxRules` so that `parseTaxRules` can return it; not a tax parameter.

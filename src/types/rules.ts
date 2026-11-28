@@ -91,6 +91,10 @@ export interface TaxRules {
     mediumPct: number;
     riskyPct: number;
   };
+  // Editorial reading thresholds (UI sensitisation), not tax parameters.
+  pedagogy: {
+    concentrationAlertRatio: number;
+  };
   stressScenarios: StressScenario[];
   fxRateBasis: FxRateBasis;
   hypotheses: Hypothesis[];

@@ -52,8 +52,8 @@ Implemented as of attempt 5.3. The file is the source of truth; this section des
 - Rows: `border-b border-hair`, padding 14 px vertical. Zero zebra, zero fill.
 - Lot cell: name in serif body, plan code in italic note below.
 - Amount cells: `font-serif text-table text-right tabular-nums` (lining figures by default).
-- Status: small-caps label (`font-variant-caps: all-small-caps` on Franklin or uppercase label at 11 px), text only, e.g. "Acquis", "Non acquis, 03/2027".
-- Total row: `border-b border-ink font-medium`.
+- Status: uppercase Franklin label at 11 px (`text-label uppercase`), text only, e.g. "Acquis", "Non acquis, 01/09/2027". The date is an `Amount` (tabular).
+- Total row: **dérogation, not implemented** (decision of attempt 5.5). The lots can be in several currencies and the FX conversion is wave 4 (D11): a sum across currencies would be a false figure. The totals sit in the Diagnostic KeyFigures, which count EUR lots only and say so. A total row returns with the FX conversion, as `border-b border-ink font-medium`.
 - Footnote below the table: italic note explaining "Base d'acquisition" (valeur au vesting for RSU, juste valeur à l'achat for ESPP, SPEC ESPP extension).
 
 ### 2.4 KeyFigure

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import Callout from "./components/Callout";
+import Amount from "./components/Amount";
 import DisclaimerBanner from "./components/DisclaimerBanner";
-import KeyFigure from "./components/KeyFigure";
+import Diagnostic from "./components/Diagnostic";
+import { usePortfolio } from "./hooks/usePortfolio";
 
 const TABS = ["Diagnostic", "Runway", "Comparateur", "Scénarios"] as const;
 type Tab = (typeof TABS)[number];
@@ -20,6 +21,8 @@ const KICKER = "m-0 font-sans text-label font-semibold tracking-[0.14em] text-in
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>("Diagnostic");
+  // Held here, not in the Diagnostic tab, so the dossier survives a tab switch.
+  const portfolio = usePortfolio();
 
   return (
     <div className="min-h-screen">
@@ -39,7 +42,15 @@ export default function App() {
               </span>
               {" · tax-rules-2026.json · Simulation du "}
               <span className="tabular">—</span>
-              {" · Aucun dossier chargé"}
+              {portfolio.lots.length === 0 ? (
+                " · Aucun dossier chargé"
+              ) : (
+                <>
+                  {" · Dossier chargé, "}
+                  <Amount value={portfolio.lots.length} />
+                  {portfolio.lots.length === 1 ? " lot" : " lots"}
+                </>
+              )}
             </p>
           </div>
         </header>
@@ -63,51 +74,7 @@ export default function App() {
 
         <main className="grid grid-cols-12 gap-x-14 gap-y-11 py-11">
           {activeTab === "Diagnostic" ? (
-            <>
-              <section className="col-span-7">
-                <p className={KICKER}>Module 1</p>
-                <h2 className={SECTION_TITLE}>Diagnostic de concentration</h2>
-                <p className="m-0 max-w-[44ch] font-serif text-deck text-ink-muted">
-                  Part du patrimoine financier investi dans les titres de l’employeur, lots
-                  acquis et non acquis compris.
-                </p>
-                <p className="mt-6 mb-0 font-serif text-note italic text-ink-muted">
-                  Simulation à venir (Phases 2–3)
-                </p>
-              </section>
-              <div className="col-span-5 grid grid-cols-2">
-                <div className="pr-7">
-                  <KeyFigure
-                    label="Concentration"
-                    value="68"
-                    unit="%"
-                    caption="Valeur factice (placeholder) : RSU et ESPP rapportés au patrimoine."
-                  />
-                </div>
-                <div className="border-l border-hair pl-7">
-                  <KeyFigure
-                    label="Stock RSU"
-                    value="1,2"
-                    unit="M€"
-                    caption="Valeur factice (placeholder) : RSU seuls, hors ESPP."
-                  />
-                </div>
-              </div>
-              <div className="col-span-7">
-                {/* chiffres de règles: câblage Phase 2 (D15b) — report enregistré */}
-                <Callout
-                  label="Repère pédagogique"
-                  detail={
-                    <p className="m-0">
-                      Au-delà du plafond annuel légal de gain d’acquisition, la fraction
-                      excédentaire ne bénéficie plus de l’abattement.
-                    </p>
-                  }
-                >
-                  <p className="m-0">Pourquoi un plafond annuel sur les cessions ?</p>
-                </Callout>
-              </div>
-            </>
+            <Diagnostic portfolio={portfolio} />
           ) : (
             <section className="col-span-7">
               <p className={KICKER}>Module à venir</p>
