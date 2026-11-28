@@ -20,8 +20,15 @@ interface LotCommon {
   shares: number;
   // Integer, 0 <= soldShares <= shares. Sold before the simulation starts.
   soldShares: number;
-  // RSU vestDate / ESPP purchaseDate, ISO yyyy-mm-dd.
+  // Sellable date (vendiabilité), ISO yyyy-mm-dd. Not the income year: the vest-year income is keyed
+  // on vestDate / purchaseDate (Q2, design-etrade-import §5.8).
   availableFromDate: string;
+  // D19 (H20), EUR. null/absent -> acquisition gain of the lot (vest or discount x shares).
+  financialPerformance?: number | null;
+  // D19 (H29), EUR: PFU-taxed cession gain already consumed on this lot before the horizon; absent -> 0.
+  performanceBudgetConsumed?: number;
+  // D19 exception input (H22): absent -> false.
+  lossRiskAbsent?: boolean;
 }
 
 export interface RsuLot extends LotCommon {
@@ -65,7 +72,8 @@ export interface Yields {
   riskyPct: number;
 }
 
-// M7. Applies to its own year only; later years count 0 (H15).
+// One entry per past sale year (Q3). qualifiedGain applies to its own year only (H15);
+// capitalGains is display context, never re-taxed (B3).
 export interface RealizedGains {
   year: number;
   qualifiedGain: number;
@@ -80,12 +88,12 @@ export interface ClientContext {
   annualGrossIncome: number;
   // Must be true when any payroll ESPP lot exists (validation §5.2).
   esppExcludedFromGrossIncome: boolean;
-  realizedGains: RealizedGains | null;
+  realizedGains: RealizedGains[];
   // EUR. Concentration input (Module 1), not used by the Phase 1 tax engine.
   otherInvestableAssets: number;
   // Annual expected growth of the stock price (projection of unvested lots, Phase 3).
   expectedStockGrowthPct: number;
   yields: Yields;
-  // Absent year -> regimeDefault from the rules.
-  regimeByYear: Readonly<Record<number, CapitalGainsRegime>>;
+  // B4: option for the PFU-eligible part (cessionPfuGain + legacyCapitalGainNet). Absent year -> regimeDefault (PFU).
+  capitalGainsOptionByYear: Readonly<Record<number, CapitalGainsRegime>>;
 }

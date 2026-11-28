@@ -2,10 +2,11 @@ import type { QualifiedSplit } from "../types/api";
 import type { ClientContext, EsppLot, RsuLot } from "../types/domain";
 import type { TaxRules } from "../types/rules";
 
-// Remaining qualified-gain room for the year. Realized gains count only in their own year (H15).
+// Remaining qualified-gain room for the year. Realized gains count only in their own year (H15, Q3).
 export function capRemainingFor(year: number, ctx: ClientContext, rules: TaxRules): number {
-  const prior =
-    ctx.realizedGains !== null && ctx.realizedGains.year === year ? ctx.realizedGains.qualifiedGain : 0;
+  const prior = ctx.realizedGains
+    .filter((entry) => entry.year === year)
+    .reduce((sum, entry) => sum + entry.qualifiedGain, 0);
   return Math.max(0, rules.legalThreshold - prior);
 }
 

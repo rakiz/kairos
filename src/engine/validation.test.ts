@@ -12,11 +12,11 @@ const CONTEXT: ClientContext = {
   householdParts: 1,
   annualGrossIncome: 60000,
   esppExcludedFromGrossIncome: false,
-  realizedGains: null,
+  realizedGains: [],
   otherInvestableAssets: 0,
   expectedStockGrowthPct: 0,
   yields: { securePct: 0.03, mediumPct: 0.05, riskyPct: 0.07 },
-  regimeByYear: {},
+  capitalGainsOptionByYear: {},
 };
 
 const RSU: RsuLot = {
@@ -40,7 +40,7 @@ function input(
   sales: readonly SaleEvent[] = [SALE],
   context: Partial<ClientContext> = {},
 ): SimulationInput {
-  return { lots, sales, context: { ...CONTEXT, ...context } };
+  return { lots, sales, context: { ...CONTEXT, ...context }, horizonStartYear: 2026 };
 }
 
 describe("validateSimulationInput (design §5.2)", () => {
@@ -121,16 +121,15 @@ describe("validateSimulationInput (design §5.2)", () => {
     expect(() => validateSimulationInput(input([RSU], [sale]), resolved)).toThrow(/price must be finite/);
   });
 
-  it("rejects an RSU availableFromDate that differs from vestDate", () => {
+  // Q2 (closed): availableFromDate is the sellable date and may follow vestDate / purchaseDate (blackout).
+  it("accepts an RSU blackout: availableFromDate after vestDate (Q2)", () => {
     const lot = { ...RSU, availableFromDate: "2026-04-01" };
-    expect(() => validateSimulationInput(input([lot], []), resolved)).toThrow(/must equal vestDate/);
+    expect(() => validateSimulationInput(input([lot], []), resolved)).not.toThrow();
   });
 
-  it("rejects an ESPP availableFromDate that differs from purchaseDate", () => {
+  it("accepts an ESPP blackout: availableFromDate after purchaseDate (Q2)", () => {
     const lot = { ...ESPP, availableFromDate: "2026-07-01" };
-    expect(() => validateSimulationInput(input([lot], [], { esppExcludedFromGrossIncome: true }), resolved)).toThrow(
-      /must equal purchaseDate/,
-    );
+    expect(() => validateSimulationInput(input([lot], [], { esppExcludedFromGrossIncome: true }), resolved)).not.toThrow();
   });
 
   it("rejects an ISO-invalid grantDate on an RSU lot", () => {

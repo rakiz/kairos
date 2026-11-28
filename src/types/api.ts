@@ -5,6 +5,7 @@ export interface SaleEvent {
   lotId: string;
   // ISO yyyy-mm-dd; the year of this date selects the cap and tax year.
   saleDate: string;
+  // Finite > 0; fractional allowed to 1e-6 (Q7).
   shares: number;
   // EUR.
   salePricePerShare: number;
@@ -14,6 +15,8 @@ export interface SimulationInput {
   lots: readonly Lot[];
   sales: readonly SaleEvent[];
   context: ClientContext;
+  // First simulated year (B1/B3). Sales before it are rejected by validation.
+  horizonStartYear: number;
 }
 
 export interface ResolvedYearRules {
@@ -34,22 +37,40 @@ export interface QualifiedSplit {
   withinCapTaxable: number;
 }
 
-// Aggregated sale-side figures for one year, before netting (design §3.2).
+// Qualified sales of one year, before the D19 split (design §3.2).
 export interface SaleAllocation {
   withinCapGross: number;
   withinCapTaxable: number;
   overCapGross: number;
   acquisitionGain: number;
   proceeds: number;
-  // One entry per sale: capital gain or loss, before netting.
-  capitalGains: number[];
 }
 
-// Vest-year income of the lots available in one year (design §3.2, S7, H7).
+// Vest-year salary income of the lots acquired in one year (design §3.2, S7, H7).
 export interface VestIncome {
   nonQualifiedVest: number;
   esppPayroll: number;
   esppUnpayrolled: number;
+}
+
+// D19 split of one sale (design §3.2). Exactly one of the amounts is non-zero per sale.
+export interface CessionSplit {
+  salaryGain: number;
+  pfuGain: number;
+  // Sale before applicableFromYear: any sign, taxed under the option (H21).
+  legacyGain: number;
+  // Loss (gain < 0) inside D19: positive magnitude, netted at year level (H25).
+  lossAmount: number;
+  // Budget consumed in the horizon by this sale (H26).
+  budgetUsed: number;
+}
+
+// D19 amounts of one year, after the per-sale split and before the year-level netting.
+export interface YearCession {
+  salaryGain: number;
+  pfuGain: number;
+  lossAmount: number;
+  legacyGains: number[];
 }
 
 // Aggregates only: input of computeYear.
@@ -69,25 +90,29 @@ export interface YearFacts {
   withinCapTaxable: number;
   // Salary; deduction-eligible; activity levy base.
   overCapGross: number;
-  // Same-year netting result, >= 0.
-  capitalGainNet: number;
-  // vestBasis only (H8).
+  // D19 salary part after loss netting (H25): barème base, CSG/CRDS + 10 % (H24).
+  cessionSalaryGain: number;
+  // D19 PFU part after loss netting: PFU 31.4 %, never in the barème base unless the option is BAREME.
+  cessionPfuGain: number;
+  // Legacy sales (before applicableFromYear), netted in the year (H21).
+  legacyCapitalGainNet: number;
+  // Residual loss after D19 and legacy netting (H8, H25).
   unusedLoss: number;
   proceeds: number;
   // Sum of qualified bases, before the cap split.
   acquisitionGain: number;
   capConsumed: number;
-  // RealizedGains.qualifiedGain when the year matches, else 0.
-  priorCapConsumed: number;
-  // CSG deduction generated in N-1 under the selected regime of N-1.
+  // CSG deduction generated in N-1 (H16).
   csgCarryIn: number;
 }
 
+// One result per year (Q1). Values unrounded inside the engine; simulate.ts rounds at output (H19).
 export interface YearTaxResult {
   year: number;
   rulesTaxYear: number;
   frozenAssumption: boolean;
   noRulesForYear: boolean;
+  // B4: option applied to pfuEligibleGain (default PFU).
   regime: CapitalGainsRegime;
   salaryBase: number;
   householdTaxableBase: number;
@@ -101,19 +126,18 @@ export interface YearTaxResult {
   proceeds: number;
   netProceeds: number;
   acquisitionGain: number;
-  capitalGainNet: number;
   capConsumed: number;
   unusedLoss: number;
+  cessionSalaryGain: number;
+  cessionPfuGain: number;
+  legacyCapitalGainNet: number;
   // Generated in N, applied in N+1 (H16, S6).
   csgDeductibleCarry: number;
-  // CSG deduction applied in this year, from N-1.
-  csgCarryIn: number;
 }
 
 export interface YearPlanResult {
   year: number;
-  selected: CapitalGainsRegime;
-  byRegime: Record<CapitalGainsRegime, YearTaxResult>;
+  result: YearTaxResult;
   // Last year only: carry generated but not applied within the horizon.
   pendingCsgCarry: number;
 }

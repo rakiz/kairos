@@ -1,21 +1,24 @@
 import type {
   RulesResolver,
   SimulationInput,
+  YearCession,
   YearFacts,
   YearPlanResult,
   YearTaxResult,
 } from "../types/api";
-import type { CapitalGainsRegime, ClientContext } from "../types/domain";
 import type { TaxRules } from "../types/rules";
 import { netSameYear } from "./gains";
+import { netCessionLoss, routeCessions } from "./cession";
 import { validateSimulationInput } from "./validate";
-import { allocateSales, computeYear, vestIncome, yearOf } from "./year";
+import { acquisitionYear, allocateSales, computeYear, vestIncome, yearOf } from "./year";
 
 const CENTIME_FIELDS = [
   "salaryBase", "householdTaxableBase", "ir", "ps", "activityLevies", "cehr", "referenceIncome",
-  "totalTax", "proceeds", "netProceeds", "acquisitionGain", "capitalGainNet", "capConsumed",
-  "unusedLoss", "csgDeductibleCarry", "csgCarryIn",
+  "totalTax", "proceeds", "netProceeds", "acquisitionGain", "capConsumed", "unusedLoss",
+  "cessionSalaryGain", "cessionPfuGain", "legacyCapitalGainNet", "csgDeductibleCarry",
 ] as const;
+
+const NO_CESSION: YearCession = { salaryGain: 0, pfuGain: 0, lossAmount: 0, legacyGains: [] };
 
 // H19: half away from zero to the centime. The epsilon absorbs binary float error (x.xx5 cases).
 export function roundCentime(value: number): number {
@@ -28,28 +31,29 @@ function roundResult(result: YearTaxResult): YearTaxResult {
   return out;
 }
 
-// From the first event year to the year after the last one: the N+1 CSG deduction needs that year (H16).
+// From horizonStartYear to the year after the last event: the N+1 CSG deduction needs that year (H16).
 function horizonOf(input: SimulationInput): { start: number; end: number } | null {
-  const years = [
-    ...input.lots.map((lot) => yearOf(lot.availableFromDate)),
+  if (input.lots.length === 0 && input.sales.length === 0) return null;
+  const events = [
+    ...input.lots.map(acquisitionYear),
     ...input.sales.map((sale) => yearOf(sale.saleDate)),
   ];
-  if (years.length === 0) return null;
-  const first = years.reduce((min, year) => Math.min(min, year));
-  const last = years.reduce((max, year) => Math.max(max, year));
-  return { start: first, end: last + 1 };
+  const last = events.reduce((max, year) => Math.max(max, year), input.horizonStartYear);
+  return { start: input.horizonStartYear, end: last + 1 };
 }
 
-function selectedRegime(ctx: ClientContext, year: number, rules: TaxRules): CapitalGainsRegime {
-  const override: CapitalGainsRegime | undefined = ctx.regimeByYear[year];
-  return override ?? rules.capitalGains.regimeDefault;
-}
-
-function buildYearFacts(input: SimulationInput, year: number, rules: TaxRules, carryIn: number): YearFacts {
+// Year facts from the sales, vest income and the D19 year sums (netted here, H25, H21).
+function buildYearFacts(
+  input: SimulationInput,
+  year: number,
+  rules: TaxRules,
+  cession: YearCession,
+  carryIn: number,
+): YearFacts {
   const sales = allocateSales(input, year, rules);
   const vest = vestIncome(input.lots, year);
-  const net = netSameYear(sales.capitalGains);
-  const realized = input.context.realizedGains;
+  const loss = netCessionLoss(cession.salaryGain, cession.pfuGain, cession.lossAmount);
+  const legacy = netSameYear(cession.legacyGains);
   return {
     year,
     grossOther: input.context.annualGrossIncome,
@@ -59,35 +63,34 @@ function buildYearFacts(input: SimulationInput, year: number, rules: TaxRules, c
     withinCapGross: sales.withinCapGross,
     withinCapTaxable: sales.withinCapTaxable,
     overCapGross: sales.overCapGross,
-    capitalGainNet: net.net,
-    unusedLoss: net.unusedLoss,
+    cessionSalaryGain: loss.salaryGain,
+    cessionPfuGain: loss.pfuGain,
+    legacyCapitalGainNet: legacy.net,
+    unusedLoss: loss.unusedLoss + legacy.unusedLoss,
     proceeds: sales.proceeds,
     acquisitionGain: sales.acquisitionGain,
     capConsumed: sales.withinCapGross,
-    priorCapConsumed: realized !== null && realized.year === year ? realized.qualifiedGain : 0,
     csgCarryIn: carryIn,
   };
 }
 
-// Multi-year plan (design §3). The CSG carry of year N follows the regime selected for N and feeds N+1.
+// Multi-year plan (design §3). The CSG carry of year N feeds N+1 (H16, S6).
 export function simulatePlan(input: SimulationInput, resolveRules: RulesResolver): readonly YearPlanResult[] {
   const span = horizonOf(input);
   if (span === null) return [];
   validateSimulationInput(input, resolveRules(span.start).rules);
+  const cessions = routeCessions(input, resolveRules);
   const results: YearPlanResult[] = [];
   let carry = 0;
   for (let year = span.start; year <= span.end; year++) {
     const resolved = resolveRules(year);
-    const facts = buildYearFacts(input, year, resolved.rules, carry);
-    const byRegime = computeYear(facts, resolved, input.context);
-    const selected = selectedRegime(input.context, year, resolved.rules);
-    const generated = byRegime[selected].csgDeductibleCarry;
-    carry = generated;
+    const facts = buildYearFacts(input, year, resolved.rules, cessions.get(year) ?? NO_CESSION, carry);
+    const result = computeYear(facts, resolved, input.context);
+    carry = result.csgDeductibleCarry;
     results.push({
       year,
-      selected,
-      byRegime: { PFU: roundResult(byRegime.PFU), BAREME: roundResult(byRegime.BAREME) },
-      pendingCsgCarry: year === span.end ? roundCentime(generated) : 0,
+      result: roundResult(result),
+      pendingCsgCarry: year === span.end ? roundCentime(carry) : 0,
     });
   }
   return results;

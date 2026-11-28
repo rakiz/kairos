@@ -4,8 +4,9 @@
 (design §5.1) and returns a typed object, or throws `TaxRulesError` with the failing path.
 Nothing partial is returned.
 
-- Every object is strict: an unknown key anywhere is an error.
+- Every object is strict: an unknown key anywhere is an error (`cessionRegime.extra` for an unknown key in that block).
 - Rates are in [0, 1]; EUR amounts are finite and >= 0; `schemaVersion` must equal 1; `taxYear` is an integer.
+- `cessionRegime` (D19, attempt 5.13): `applicableFromYear` integer; `performanceMultiple` finite >= 0; `riskLossHoldingYears` finite > 0; `salaryPart` rates in [0, 1].
 - Collections are parsed by `parseCollections.ts`.
 
 `pedagogy` (attempt 5.5): `{ concentrationAlertRatio }`, a rate in [0, 1], read by the Diagnostic callout

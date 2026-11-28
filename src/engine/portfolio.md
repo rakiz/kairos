@@ -15,7 +15,7 @@ caller passes the `TaxRules` it needs (`validationError`).
   `null` when the denominator is zero. `vested` uses acquired lots only, `all` every lot.
 - `isConcentrationAlert(ratio, rules)`: true when the ratio is above `rules.pedagogy.concentrationAlertRatio`
   (0.5 in `tax-rules-2026.json`). Editorial reading threshold, not a tax parameter; never typed in code.
-- `validationError(lots, context, rules)`: runs `validateSimulationInput` on the portfolio (no sales) and
+- `validationError(lots, context, rules)`: runs `validateSimulationInput` on the portfolio (no sales; `horizonStartYear` = `rules.taxYear` as an inert stand-in, attempt 5.13) and
   returns `null` or the engine's message, unchanged (English). Translation is the UI's job, see
   `util/engineMessages.md`; the engine stays language-free.
 

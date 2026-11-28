@@ -8,4 +8,4 @@ and the flag « revenu brut hors rabais ESPP ».
 - Validation through `validationError`, with the lots, on submit. Each error sits under its field; never coerced to zero.
 - Field hints that quote numbers use `Amount`. Submit-time validation is the same RULE-DEVIATION as LotForm (UX §8).
 - The form is remounted when the context changes (the parent keys it), so a loaded demo refreshes the fields.
-- `realizedGains` and `regimeByYear` are not in the form; they are kept from the current context.
+- `realizedGains` (array, one entry per past sale year, Q3) and `capitalGainsOptionByYear` (sparse, B4) are not in the form; they are kept from the current context.

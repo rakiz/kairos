@@ -25,10 +25,10 @@ function expectTaxRulesError(action: () => unknown, path: string): void {
 }
 
 describe("parseTaxRules (design §5.1)", () => {
-  it("accepts the bundled 2026 ruleset with its 19 pending hypotheses", () => {
+  it("accepts the bundled 2026 ruleset with its 29 pending hypotheses", () => {
     const rules = parseTaxRules(json);
     expect(rules.taxYear).toBe(2026);
-    expect(rules.hypotheses).toHaveLength(19);
+    expect(rules.hypotheses).toHaveLength(29);
     expect(rules.hypotheses.every((hypothesis) => hypothesis.status === "pending")).toBe(true);
   });
 
@@ -79,6 +79,35 @@ describe("parseTaxRules (design §5.1)", () => {
   it("rejects a duplicate hypothesis id", () => {
     const hypotheses = [json.hypotheses[0], json.hypotheses[0]];
     expectTaxRulesError(() => parseTaxRules({ ...json, hypotheses }), "hypotheses");
+  });
+
+  it("accepts the cessionRegime block (D19) and exposes its values", () => {
+    expect(BASE.cessionRegime).toEqual({
+      applicableFromYear: 2025,
+      performanceMultiple: 3,
+      riskLossHoldingYears: 2,
+      salaryPart: { csgCrdsRate: 0.097, employeeContributionRate: 0.1 },
+    });
+  });
+
+  it("rejects a non-integer applicableFromYear", () => {
+    const raw = { ...json, cessionRegime: { ...json.cessionRegime, applicableFromYear: 2025.5 } };
+    expectTaxRulesError(() => parseTaxRules(raw), "cessionRegime.applicableFromYear");
+  });
+
+  it("rejects a negative performanceMultiple", () => {
+    const raw = { ...json, cessionRegime: { ...json.cessionRegime, performanceMultiple: -1 } };
+    expectTaxRulesError(() => parseTaxRules(raw), "cessionRegime.performanceMultiple");
+  });
+
+  it("rejects a riskLossHoldingYears of zero", () => {
+    const raw = { ...json, cessionRegime: { ...json.cessionRegime, riskLossHoldingYears: 0 } };
+    expectTaxRulesError(() => parseTaxRules(raw), "cessionRegime.riskLossHoldingYears");
+  });
+
+  it("rejects an unknown key inside cessionRegime", () => {
+    const raw = { ...json, cessionRegime: { ...json.cessionRegime, extra: 1 } };
+    expectTaxRulesError(() => parseTaxRules(raw), "cessionRegime.extra");
   });
 
   it("rejects an ISO-invalid allowance date", () => {

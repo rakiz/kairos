@@ -39,7 +39,7 @@ Objective: a CGP can enter or import a real client file (RSU + ESPP, USD,
 couple) and see it typed, persisted and exportable.
 
 Tasks:
-- [ ] Discriminated union `Lot = RsuLot | EsppLot` + `ClientContext` (holder, currency, soldShares, availableFromDate, ageDate, filingStatus, realizedGainsYTD per D1/D7/D10; yield profiles secure/medium/risky defaults 3/5/7, user-editable per D13)
+- [ ] Discriminated union `Lot = RsuLot | EsppLot` + `ClientContext` (holder, currency, soldShares, availableFromDate = sellable date (vest/release, blackout-aware, D7+Q2), filingStatus, realizedGains per sale year per D1/Q3; yield profiles secure/medium/risky defaults 3/5/7, user-editable per D13)
 - [ ] CRUD forms + 1-click demo dataset "Cas type Tech" (qualified, non-qualified, ESPP, USD lot)
 - [ ] Tolerant generic CSV import (column mapping, decimal comma, `;`/`,` separators, rejected-line report) + local `.json` export/import
 - [ ] E*TRADE export import (D12): dedicated parser (RSU vesting + ESPP purchase exports), preview with editable mapping, rejected-line report
@@ -55,9 +55,12 @@ comparator, scenario comparison, printable sheet.
 
 Tasks:
 - [ ] Module 1: concentration ratios, unvested pipeline, accumulation alert, price stress tests
+- [ ] Cession-gain regime per D19: salary category by default, ≤3× performance-financière exception → PFU, no-risk + >2 yr holding exception; impacts Modules 2/3/4 numbers [BOFiP]
 - [ ] Module 2: runway (D8 lot ordering + fractioning, D3 target vs legal threshold, D9 frozen-rules flag, separate non-qualified/ESPP sale policy)
 - [ ] Module 3: sell-now-vs-wait comparator (D6 symmetric net definition, total + annualized rebound)
 - [ ] Module 4: 3-scenario comparator + complete-plan PDF export via `@media print` (D14: context, lots, diagnostic, sale plan, charts, explanations, banner, rules filename, simulation date)
+- [ ] Importer-side reconciliation: fractional E*TRADE lots rounded+flagged before commit, tranche-aggregate warning (Q7/D12)
+- [ ] D15d badge + D19 inputs in lot form (financialPerformance, lossRiskAbsent) + sources links footer (D20)
 - [ ] ESPP pedagogy markers (discount taxed at purchase vs gain at sale, D10 recurring plan projection)
 
 Out of scope: anything server-side.

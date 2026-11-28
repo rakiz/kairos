@@ -1,31 +1,39 @@
 import { describe, expect, it } from "vitest";
 import { applyRuleOverrides, rulesForYear } from "../config/resolveRules";
-import type { ResolvedYearRules } from "../types/api";
 import type { ClientContext, EsppLot, RsuLot } from "../types/domain";
 import { cehr, householdIncomeTax } from "./household";
 import { CENTIME, CTX, ESPP_BASE, input, pfu, planYear, resolve, RULES, RSU_BASE } from "./fixtures";
 import { simulatePlan } from "./simulate";
 
-describe("T8 barème versus PFU, same year", () => {
-  const lots = [{ ...ESPP_BASE, shares: 1000, purchasePricePerShare: 100, discountTaxedViaPayroll: true }];
-  const sales = [{ lotId: "espp", saleDate: "2026-09-01", shares: 1000, salePricePerShare: 150 }];
-  const plan = simulatePlan(input(lots, sales, { ...CTX, esppExcludedFromGrossIncome: true }), resolve);
-  const y = planYear(plan, 2026);
+// D19 (rev 5.12): employee-share cession gains are salary by default (H21, H24).
+describe("T8 ESPP discount 0: D19 default is salary", () => {
+  const lot: EsppLot = {
+    ...ESPP_BASE,
+    shares: 1000,
+    purchasePricePerShare: 100,
+    marketValueAtPurchasePerShare: 100,
+    purchaseDate: "2025-06-01",
+    availableFromDate: "2025-06-01",
+  };
+  const sales = [{ lotId: "espp", saleDate: "2026-03-01", shares: 1000, salePricePerShare: 150 }];
+  const plan = simulatePlan(input([lot], sales, { ...CTX, esppExcludedFromGrossIncome: true }), resolve);
+  const y = planYear(plan, 2026).result;
 
-  it("PFU total 15 700, no carry", () => {
-    expect(y.byRegime.PFU.ir).toBeCloseTo(6400, CENTIME);
-    expect(y.byRegime.PFU.ps).toBeCloseTo(9300, CENTIME);
-    expect(y.byRegime.PFU.totalTax).toBeCloseTo(15700, CENTIME);
-    expect(y.byRegime.PFU.csgDeductibleCarry).toBeCloseTo(0, CENTIME);
+  it("cession gain 50 000 is salary (budget 0): salary base 104 000, IR 17 136.53", () => {
+    expect(y.cessionSalaryGain).toBeCloseTo(50000, CENTIME);
+    expect(y.cessionPfuGain).toBeCloseTo(0, CENTIME);
+    expect(y.salaryBase).toBeCloseTo(104000, CENTIME);
+    expect(y.ir).toBeCloseTo(17136.53, CENTIME);
   });
-  it("BAREME total 26 436.53, carry 3 400 generated", () => {
-    expect(y.byRegime.BAREME.householdTaxableBase).toBeCloseTo(104000, CENTIME);
-    expect(y.byRegime.BAREME.ir).toBeCloseTo(17136.53, CENTIME);
-    expect(y.byRegime.BAREME.totalTax).toBeCloseTo(26436.53, CENTIME);
-    expect(y.byRegime.BAREME.csgDeductibleCarry).toBeCloseTo(3400, CENTIME);
+  it("activity 9 850, PS 0, CEHR 0, carry 0", () => {
+    expect(y.activityLevies).toBeCloseTo(9850, CENTIME);
+    expect(y.ps).toBeCloseTo(0, CENTIME);
+    expect(y.cehr).toBeCloseTo(0, CENTIME);
+    expect(y.csgDeductibleCarry).toBeCloseTo(0, CENTIME);
   });
-  it("delta BAREME minus PFU in 2026 is 10 736.53", () => {
-    expect(y.byRegime.BAREME.totalTax - y.byRegime.PFU.totalTax).toBeCloseTo(10736.53, CENTIME);
+  it("total 26 986.53, net 123 013.47", () => {
+    expect(y.totalTax).toBeCloseTo(26986.53, CENTIME);
+    expect(y.netProceeds).toBeCloseTo(123013.47, CENTIME);
   });
 });
 
@@ -83,72 +91,73 @@ describe("T11 rules resolution (see config.test.ts for the full set)", () => {
   });
 });
 
-describe("T12 two strategies, mixed events", () => {
-  const lots: (RsuLot | EsppLot)[] = [
-    RSU_BASE,
-    { ...ESPP_BASE, shares: 1000, purchasePricePerShare: 100, marketValueAtPurchasePerShare: 100, discountTaxedViaPayroll: true },
-  ];
+// T12 (rev 5.12): RSU qualified 1 000 sh, vest 100 (2023), sale 80 (2026-06-01);
+// ESPP 1 000 sh, purchase 100 = MV 100 (2025-06-01), sale 150 (2026-03-01): cession gain 50 000, budget 0 -> salary.
+describe("T12 two strategies, mixed events (D19 salary part + qualified RSU)", () => {
+  const rsu: RsuLot = { ...RSU_BASE, vestDate: "2023-01-01", availableFromDate: "2023-01-01", grantDate: "2022-01-01", vestPricePerShare: 100 };
+  const espp: EsppLot = {
+    ...ESPP_BASE,
+    shares: 1000,
+    purchasePricePerShare: 100,
+    marketValueAtPurchasePerShare: 100,
+    purchaseDate: "2025-06-01",
+    availableFromDate: "2025-06-01",
+  };
+  const lots = [rsu, espp];
   const sales = [
-    { lotId: "rsu", saleDate: "2026-09-01", shares: 1000, salePricePerShare: 80 },
-    { lotId: "espp", saleDate: "2026-10-01", shares: 1000, salePricePerShare: 150 },
+    { lotId: "espp", saleDate: "2026-03-01", shares: 1000, salePricePerShare: 150 },
+    { lotId: "rsu", saleDate: "2026-06-01", shares: 1000, salePricePerShare: 80 },
   ];
   const context: ClientContext = { ...CTX, esppExcludedFromGrossIncome: true };
 
-  it("realizedCap: total 43 616.53, net 186 383.47, carry 2 720", () => {
+  it("realizedCap: total 58 266.53, net 171 733.47, carry 2 720", () => {
     const y = pfu(simulatePlan(input(lots, sales, context), resolve), 2026);
-    expect(y.ir).toBeCloseTo(19436.53, CENTIME);
-    expect(y.ps).toBeCloseTo(24180, CENTIME);
-    expect(y.totalTax).toBeCloseTo(43616.53, CENTIME);
-    expect(y.netProceeds).toBeCloseTo(186383.47, CENTIME);
+    expect(y.salaryBase).toBeCloseTo(104000, CENTIME);
+    expect(y.householdTaxableBase).toBeCloseTo(144000, CENTIME);
+    expect(y.ir).toBeCloseTo(33536.53, CENTIME);
+    expect(y.ps).toBeCloseTo(14880, CENTIME);
+    expect(y.activityLevies).toBeCloseTo(9850, CENTIME);
+    expect(y.totalTax).toBeCloseTo(58266.53, CENTIME);
+    expect(y.netProceeds).toBeCloseTo(171733.47, CENTIME);
     expect(y.csgDeductibleCarry).toBeCloseTo(2720, CENTIME);
   });
 
-  it("vestBasis: total 45 156.53, net 184 843.47, carry 3 400, netted loss leaves unusedLoss 0", () => {
+  it("vestBasis: loss -20 000 nets the salary part (30 000), total 53 946.53, net 176 053.47, carry 3 400", () => {
     const vest = applyRuleOverrides(RULES, { qualifiedPlan: { lossTreatment: "vestBasis" } }).rules;
-    const resolveVest = (year: number): ResolvedYearRules => rulesForYear([vest], year);
+    const resolveVest = (year: number) => rulesForYear([vest], year);
     const y = pfu(simulatePlan(input(lots, sales, context), resolveVest), 2026);
-    expect(y.ir).toBeCloseTo(20976.53, CENTIME);
-    expect(y.ps).toBeCloseTo(24180, CENTIME);
-    expect(y.totalTax).toBeCloseTo(45156.53, CENTIME);
-    expect(y.netProceeds).toBeCloseTo(184843.47, CENTIME);
+    expect(y.cessionSalaryGain).toBeCloseTo(30000, CENTIME);
+    expect(y.salaryBase).toBeCloseTo(84000, CENTIME);
+    expect(y.householdTaxableBase).toBeCloseTo(134000, CENTIME);
+    expect(y.ir).toBeCloseTo(29436.53, CENTIME);
+    expect(y.ps).toBeCloseTo(18600, CENTIME);
+    expect(y.activityLevies).toBeCloseTo(5910, CENTIME);
+    expect(y.totalTax).toBeCloseTo(53946.53, CENTIME);
+    expect(y.netProceeds).toBeCloseTo(176053.47, CENTIME);
     expect(y.csgDeductibleCarry).toBeCloseTo(3400, CENTIME);
     expect(y.unusedLoss).toBeCloseTo(0, CENTIME);
   });
 });
 
+// T13 (rev 5.12): T1 lot; CSG carry 3 400 generated in 2026, applied in 2027 (N+1).
 describe("T13 CSG deduction applied in N+1", () => {
-  const lots: (RsuLot | EsppLot)[] = [
-    { ...ESPP_BASE, shares: 1000, purchasePricePerShare: 100, marketValueAtPurchasePerShare: 100, discountTaxedViaPayroll: true },
-  ];
-  const sales = [{ lotId: "espp", saleDate: "2026-09-01", shares: 1000, salePricePerShare: 150 }];
-  const context: ClientContext = { ...CTX, esppExcludedFromGrossIncome: true };
+  const lots: RsuLot[] = [RSU_BASE];
+  const sales = [{ lotId: "rsu", saleDate: "2026-03-01", shares: 1000, salePricePerShare: 150 }];
 
-  it("BAREME path: 2026 total 26 436.53, 2027 total -1 020, horizon 25 416.53", () => {
-    const plan = simulatePlan(
-      input(lots, sales, { ...context, regimeByYear: { 2026: "BAREME", 2027: "BAREME" } }),
-      resolve,
-    );
-    const y26 = planYear(plan, 2026).byRegime.BAREME;
-    const y27 = planYear(plan, 2027).byRegime.BAREME;
-    expect(y26.totalTax).toBeCloseTo(26436.53, CENTIME);
-    expect(y26.csgDeductibleCarry).toBeCloseTo(3400, CENTIME);
-    expect(y27.csgCarryIn).toBeCloseTo(3400, CENTIME);
+  it("horizon 50 416.53: 2026 total 51 436.53, 2027 total -1 020 (3 400 x 0.30)", () => {
+    const plan = simulatePlan(input(lots, sales), resolve);
+    expect(planYear(plan, 2026).result.totalTax).toBeCloseTo(51436.53, CENTIME);
+    expect(planYear(plan, 2026).result.csgDeductibleCarry).toBeCloseTo(3400, CENTIME);
+    const y27 = planYear(plan, 2027).result;
     expect(y27.householdTaxableBase).toBeCloseTo(50600, CENTIME);
     expect(y27.totalTax).toBeCloseTo(-1020, CENTIME);
-    expect(y26.totalTax + y27.totalTax).toBeCloseTo(25416.53, CENTIME);
+    expect(planYear(plan, 2026).result.totalTax + y27.totalTax).toBeCloseTo(50416.53, CENTIME);
   });
 
-  it("PFU path: horizon 15 700, 2027 total 0, difference 9 716.53 against the BAREME path", () => {
-    const pfuPlan = simulatePlan(input(lots, sales, context), resolve);
-    const pfuHorizon = pfu(pfuPlan, 2026).totalTax + pfu(pfuPlan, 2027).totalTax;
-    expect(pfuHorizon).toBeCloseTo(15700, CENTIME);
-    expect(pfu(pfuPlan, 2027).totalTax).toBeCloseTo(0, CENTIME);
-    const baremePlan = simulatePlan(
-      input(lots, sales, { ...context, regimeByYear: { 2026: "BAREME", 2027: "BAREME" } }),
-      resolve,
-    );
-    const baremeHorizon =
-      planYear(baremePlan, 2026).byRegime.BAREME.totalTax + planYear(baremePlan, 2027).byRegime.BAREME.totalTax;
-    expect(baremeHorizon - pfuHorizon).toBeCloseTo(9716.53, CENTIME);
+  it("timing none: 2027 total 0, horizon 51 436.53 (benefit of N+1 = 1 020)", () => {
+    const none = applyRuleOverrides(RULES, { csgDeductible: { timing: "none" } }).rules;
+    const plan = simulatePlan(input(lots, sales), (year) => rulesForYear([none], year));
+    expect(planYear(plan, 2027).result.totalTax).toBeCloseTo(0, CENTIME);
+    expect(planYear(plan, 2026).result.totalTax + planYear(plan, 2027).result.totalTax).toBeCloseTo(51436.53, CENTIME);
   });
 });

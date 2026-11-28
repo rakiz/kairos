@@ -24,16 +24,18 @@ export function householdIncomeTax(
   return parts * scaleTaxPerPart(taxable / parts, rules.incomeTax.scalePerPart);
 }
 
-// Salary base after the flat professional deduction (S7). ESPP is added undeducted.
+// Salary base after the flat professional deduction (S7). ESPP and the D19 cession salary part
+// are added undeducted (H24).
 export function salaryBase(
   grossOther: number,
   nonQualified: number,
   overCap: number,
   espp: number,
+  cessionSalary: number,
   rules: TaxRules,
 ): number {
   const deductible = grossOther + nonQualified + overCap;
-  return deductible * (1 - rules.incomeTax.flatProfessionalDeductionRate) + espp;
+  return deductible * (1 - rules.incomeTax.flatProfessionalDeductionRate) + espp + cessionSalary;
 }
 
 // Marginal rate of the bracket that contains the given per-part income (TMI).

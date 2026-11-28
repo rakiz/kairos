@@ -36,11 +36,27 @@ spent: $0 (from the usage ledger; orchestrator-updated)
   lining, tnum enough), B18 hard-coded rule figures stripped; dateline,
   opsz-72, disclosure toggle, component tests added; 90 tests green).
 - [ ] Phase 2 wave 2: lot CRUD UI + ClientContext form + demo dataset
-- [ ] Phase 2 wave 3: generic CSV import + E*TRADE parser + JSON export/import
+- [ ] Phase 2 wave 3: generic CSV import + E*TRADE XLSX import (D12 — primary
+  sources: G&L_Expanded for sales/vest-FMV on sold lots, HoldingByStatus_
+  expanded for tranche-level vest schedule/blocked/next-vest, BenefitHistory
+  for ESPP discount) — native XLSX reader (DecompressionStream, no deps),
+  crossing by Grant Number, manual completion for the remaining gaps (vest
+  FMV of vested-unsold lots). REAL reference files live in samples/etrade/
+  (gitignored — NEVER committed; tests use fabricated fixtures + optional
+  skipped-in-CI integration test). DESIGN DOC REV 5.9 DONE — round-2 review
+  aborted by user, to re-run before implementation.
+- [ ] D19 cession-gain regime (LF 2025 per source guide): salary category by
+  default, ≤3× performance exception → PFU, no-risk + >2 yr exception —
+  design amendment → review → deep(opus) gate → engine impl + reference
+  tests recalc (T1/T8/T13 affected). ORDER: D19 BEFORE wave 3 (user call).
 - [ ] Phase 2 wave 4: FX (frankfurter, cache, fallback) + localStorage
   persistence
 
 ## Delegations
+
+- `5.10 | D19 design amendment (cession regime) | cheap-design (engine doc owner) | docs/design-tax-engine.md | source guide knowledge + D19 | task_id=ses_ddde023beffeYgcCsJbUO40RLF | dispatched | return=in-message`
+
+- `5.8 | wave3 import design doc | cheap-design | docs/design-etrade-import.md + samples/etrade/ (read-only, real files NEVER copied into repo artifacts) | D12 + real E*TRADE exports | task_id=ses_ddd441ca3ffeMSOmIWFNviLtEk | dispatched | return=in-message`
 
 - `5.1 | phase2 wave1: tokens+fonts+shell restyle | cheap-code | src/ + package.json (fontsource only) | DESIGN_SYSTEM.md contract, direction A | task_id=ses_ddd380731ffec1baroq5KYmGOO | completed — 86/86 tests, ANTI_PATTERNS self-review | in-message return`
 - `5.2 | wave1 visual fixes (title, dateline) | cheap-code (resumed) | index.html, src/App.tsx | screenshot wave1.png | task_id=ses_ddd380731ffec1baroq5KYmGOO | completed — 86/86 | in-message return`

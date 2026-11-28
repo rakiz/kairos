@@ -8,28 +8,20 @@ import type {
 } from "../types/api";
 import type { CapitalGainsRegime, ClientContext, Lot } from "../types/domain";
 import type { TaxRules } from "../types/rules";
-import {
-  capitalGainOnSale,
-  capRemainingFor,
-  esppDiscount,
-  nonQualifiedVestGain,
-  qualifiedBase,
-  splitAgainstCap,
-} from "./gains";
-import { capitalLevies, activityLevies, qualifiedLevies } from "./levies";
+import { capRemainingFor, nonQualifiedVestGain, esppDiscount, qualifiedBase, splitAgainstCap } from "./gains";
+import { capitalLevies, activityLevies, cessionLevies, qualifiedLevies } from "./levies";
 import { cehr, householdIncomeTax, salaryBase } from "./household";
 
 export function yearOf(isoDate: string): number {
   return Number(isoDate.slice(0, 4));
 }
 
-function findLot(lots: readonly Lot[], id: string): Lot {
-  const lot = lots.find((candidate) => candidate.id === id);
-  if (lot === undefined) throw new Error(`sale references unknown lot "${id}"`);
-  return lot;
+// Income year of a lot's acquisition: vest for RSU, purchase for ESPP (Q2). Not availableFromDate.
+export function acquisitionYear(lot: Lot): number {
+  return yearOf(lot.kind === "RSU" ? lot.vestDate : lot.purchaseDate);
 }
 
-// Sales of one year in date order; the cap is consumed in sale order within the year (D1).
+// Qualified sales of one year in date order; the cap is consumed in sale order within the year (D1).
 export function allocateSales(input: SimulationInput, year: number, rules: TaxRules): SaleAllocation {
   const sales = input.sales
     .filter((sale) => yearOf(sale.saleDate) === year)
@@ -40,13 +32,12 @@ export function allocateSales(input: SimulationInput, year: number, rules: TaxRu
     overCapGross: 0,
     acquisitionGain: 0,
     proceeds: 0,
-    capitalGains: [],
   };
   let capRemaining = capRemainingFor(year, input.context, rules);
   for (const sale of sales) {
-    const lot = findLot(input.lots, sale.lotId);
+    const lot = input.lots.find((candidate) => candidate.id === sale.lotId);
+    if (lot === undefined) throw new Error(`sale references unknown lot "${sale.lotId}"`);
     out.proceeds += sale.shares * sale.salePricePerShare;
-    out.capitalGains.push(capitalGainOnSale(lot, sale.shares, sale.salePricePerShare, rules));
     if (lot.kind !== "RSU" || !lot.isQualified) continue;
     const base = qualifiedBase(lot, sale.shares, sale.salePricePerShare, rules);
     const split = splitAgainstCap(base, capRemaining, rules.qualifiedPlan.allowanceRate);
@@ -59,12 +50,12 @@ export function allocateSales(input: SimulationInput, year: number, rules: TaxRu
   return out;
 }
 
-// Vest-year salary income of the lots available in `year`. Covers the remaining shares only
-// (D16): shares sold before the horizon were already taxed when they vested.
+// Acquisition-year salary income of the lots acquired in `year` (Q2). Covers the remaining shares
+// only (D16). Pre-horizon acquisitions never reach a simulated year (H28).
 export function vestIncome(lots: readonly Lot[], year: number): VestIncome {
   const out: VestIncome = { nonQualifiedVest: 0, esppPayroll: 0, esppUnpayrolled: 0 };
   for (const lot of lots) {
-    if (yearOf(lot.availableFromDate) !== year) continue;
+    if (acquisitionYear(lot) !== year) continue;
     const remaining = lot.shares - lot.soldShares;
     if (lot.kind === "RSU") {
       if (!lot.isQualified) out.nonQualifiedVest += nonQualifiedVestGain(lot, remaining);
@@ -78,49 +69,61 @@ export function vestIncome(lots: readonly Lot[], year: number): VestIncome {
 }
 
 // Attributable income tax: household IR on the taxable base minus the baseline (other income only),
-// plus the flat tax on the capital gain under PFU (H12).
+// plus the flat tax on the PFU-eligible part under PFU (H12, H27).
 function incomeTaxFor(
   facts: YearFacts,
   ctx: ClientContext,
   taxable: number,
+  pfuEligibleGain: number,
   regime: CapitalGainsRegime,
   rules: TaxRules,
 ): number {
-  const baseline = householdIncomeTax(salaryBase(facts.grossOther, 0, 0, 0, rules), ctx.householdParts, ctx.filingStatus, rules);
+  const baseline = householdIncomeTax(
+    salaryBase(facts.grossOther, 0, 0, 0, 0, rules),
+    ctx.householdParts,
+    ctx.filingStatus,
+    rules,
+  );
   const scaleIr = householdIncomeTax(taxable, ctx.householdParts, ctx.filingStatus, rules) - baseline;
-  const flat = regime === "PFU" ? rules.flatTax.incomeTaxRate * facts.capitalGainNet : 0;
+  const flat = regime === "PFU" ? rules.flatTax.incomeTaxRate * pfuEligibleGain : 0;
   return scaleIr + flat;
 }
 
-function leviesFor(facts: YearFacts, rules: TaxRules): { ps: number; activity: number } {
-  const qualifiedBaseAmount =
-    rules.socialLevies.qualifiedBase === "gross" ? facts.withinCapGross : facts.withinCapTaxable;
-  return {
-    ps: capitalLevies(facts.capitalGainNet, rules) + qualifiedLevies(qualifiedBaseAmount, rules),
-    activity:
-      activityLevies(facts.overCapGross, rules, "qualifiedOverCap") +
-      activityLevies(facts.nonQualifiedVest + facts.esppUnpayrolled, rules, "nonQualified"),
-  };
-}
-
-// Tax of one year under one capital-gains regime (design §3.2).
-function taxForRegime(
-  facts: YearFacts,
-  resolved: ResolvedYearRules,
-  ctx: ClientContext,
-  regime: CapitalGainsRegime,
-): YearTaxResult {
+// Tax of one year (design §3.2). Single result: the option applies to pfuEligibleGain only (B4, Q1).
+// RULE-DEVIATION: design §3 vs §4.4 - computeYear takes ResolvedYearRules (TaxRules cannot carry frozenAssumption/noRulesForYear required by YearTaxResult)
+export function computeYear(facts: YearFacts, resolved: ResolvedYearRules, ctx: ClientContext): YearTaxResult {
   const rules = resolved.rules;
+  const regime = ctx.capitalGainsOptionByYear[facts.year] ?? rules.capitalGains.regimeDefault;
   const espp = facts.esppPayroll + facts.esppUnpayrolled;
-  const salary = salaryBase(facts.grossOther, facts.nonQualifiedVest, facts.overCapGross, espp, rules);
-  // Barème-only: a capital gain enters the household base only under BAREME (H4).
-  const scheduleGain = regime === "BAREME" ? facts.capitalGainNet : 0;
+  const pfuEligibleGain = facts.cessionPfuGain + facts.legacyCapitalGainNet;
+  const scheduleGain = regime === "BAREME" ? pfuEligibleGain : 0;
+  const salary = salaryBase(
+    facts.grossOther,
+    facts.nonQualifiedVest,
+    facts.overCapGross,
+    espp,
+    facts.cessionSalaryGain,
+    rules,
+  );
   const taxable = salary + facts.withinCapTaxable + scheduleGain - facts.csgCarryIn;
-  const ir = incomeTaxFor(facts, ctx, taxable, regime, rules);
-  const { ps, activity } = leviesFor(facts, rules);
-  // RFR simplified (H17): gross items, capital gains under both regimes.
+  const ir = incomeTaxFor(facts, ctx, taxable, pfuEligibleGain, regime, rules);
+  // PS base of the qualified fraction: gross (S8, default) or after allowance, read from the rules (H6).
+  const qualifiedPsBase =
+    rules.socialLevies.qualifiedBase === "gross" ? facts.withinCapGross : facts.withinCapTaxable;
+  const ps = capitalLevies(pfuEligibleGain, rules) + qualifiedLevies(qualifiedPsBase, rules);
+  const activity =
+    activityLevies(facts.overCapGross, rules, "qualifiedOverCap") +
+    activityLevies(facts.nonQualifiedVest + facts.esppUnpayrolled, rules, "nonQualified") +
+    cessionLevies(facts.cessionSalaryGain, rules);
+  // RFR simplified (H17): gross items; D19 salary and PFU parts and legacy gains included under both options.
   const referenceIncome =
-    facts.grossOther + facts.nonQualifiedVest + espp + facts.withinCapGross + facts.overCapGross + facts.capitalGainNet;
+    facts.grossOther +
+    facts.nonQualifiedVest +
+    espp +
+    facts.withinCapGross +
+    facts.overCapGross +
+    facts.cessionSalaryGain +
+    pfuEligibleGain;
   const cehrTax = cehr(referenceIncome, ctx.filingStatus, rules);
   const totalTax = ir + ps + activity + cehrTax;
   const deductionBase = facts.withinCapTaxable + facts.overCapGross + scheduleGain;
@@ -142,23 +145,11 @@ function taxForRegime(
     proceeds: facts.proceeds,
     netProceeds: facts.proceeds - totalTax,
     acquisitionGain: facts.acquisitionGain,
-    capitalGainNet: facts.capitalGainNet,
     capConsumed: facts.capConsumed,
     unusedLoss: facts.unusedLoss,
+    cessionSalaryGain: facts.cessionSalaryGain,
+    cessionPfuGain: facts.cessionPfuGain,
+    legacyCapitalGainNet: facts.legacyCapitalGainNet,
     csgDeductibleCarry: carry,
-    csgCarryIn: facts.csgCarryIn,
-  };
-}
-
-// Both regimes computed side by side (D4). Values are unrounded; rounding happens at output.
-// RULE-DEVIATION: design §3 vs §4.4 - computeYear takes ResolvedYearRules (TaxRules cannot carry frozenAssumption/noRulesForYear required by YearTaxResult)
-export function computeYear(
-  facts: YearFacts,
-  resolved: ResolvedYearRules,
-  ctx: ClientContext,
-): Record<CapitalGainsRegime, YearTaxResult> {
-  return {
-    PFU: taxForRegime(facts, resolved, ctx, "PFU"),
-    BAREME: taxForRegime(facts, resolved, ctx, "BAREME"),
   };
 }

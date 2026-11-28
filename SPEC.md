@@ -91,9 +91,12 @@ browser; optional local .json save/load and print/PDF export.
   on the printed sheet) and `targetAnnualAcquisitionGain` in the UI (default
   300 kEUR). The engine always applies the resolved threshold; the planner
   targets the user objective.
-- D4 (M4): Option for progressive scale (vs PFU) is household-level and
-  per-tax-year (`capitalGainsRegime: PFU | BAREME` per year), never per lot.
-  Engine computes both and displays the delta pedagogically.
+- D4 (M4): The progressive-scale option (vs PFU) applies ONLY to the
+  PFU-eligible cession gains (D19 exceptions: ≤3× performance, no-risk + >2 yr
+  holding, gains without function counterpart, legacy pre-2025 sales) —
+  household-level, per-tax-year (`capitalGainsOptionByYear`), default PFU,
+  CSG-deductible 6.8 % under the option. The salary-category part (D19
+  default) is barème by nature: no option, no systematic double computation.
 - D5 (M5): Income tax = simulated full household scale (D6 context); TMI is a
   displayed output. `filingStatus: single | couple` added for CEHR.
 - D6 (M6): Module 3 rebound rate — measured from the shocked price, displayed
@@ -118,12 +121,24 @@ browser; optional local .json save/load and print/PDF export.
   last published rate for non-business days); `fxRateBasis` selects the fiscal
   convention [BOFiP to validate]. Tax-rules updates stay human-validated in
   the repo (v1: bundled JSON; v2: optional GET of a published ruleset).
-- D12: E*TRADE import — the CGP exports lots from E*TRADE as CSV files (RSU
-  vesting / lot details; ESPP purchase history); a dedicated tolerant parser
-  maps E*TRADE column headers (English/French variants), shows a preview with
-  editable column mapping and a rejected-line report before committing.
-  File-export only — no vendor API, no credentials (local-first preserved);
-  the generic CSV import stays for other brokers.
+- D12: E*TRADE import — E*TRADE does NOT offer CSV on these views: the export
+  is XLSX-only, parsed by a NATIVE reader (no SheetJS; ZIP central directory +
+  DecompressionStream('deflate-raw') + DOMParser, DOCTYPE/ENTITY rejected).
+  Primary sources: `G&L_Expanded` (sales: vest date/FMV per sold lot, ordinary
+  income recognized, proceeds, Grant Number), `HoldingByStatus_expanded`
+  (tranche-level vest schedule, blocked/blackout with release dates, next
+  vest, per-tranche tax withholding), `BenefitHistory` (ESPP discount +
+  offering-start FMV + events). Collapsed variants are cross-checks only.
+  One variant per view family (expanded wins, others dropped with a stated
+  reason); dedup by (grant, dates, qty, price) with a conflict report. A
+  canonical account-level current price is derived ONCE from the selected
+  snapshot. Mapping by header NAMES within (sheet, record-type) scope — never
+  by column letter; cells placed by their `r` attribute (gaps = null).
+  Field provenance per lot: imported / derived / manual-required — the
+  remaining gaps (isQualified, vest FMV of vested-unsold tranches without a
+  same-date sale, vesting beyond next-vest) are completed by HAND in a
+  preview, never invented. The generic CSV import stays for other brokers
+  (English/French headers tolerated there only).
 - D13: Reinvestment yield profiles on `ClientContext`:
   `{ securePct, mediumPct, riskyPct }` — defaults 3 % / 5 % / 7 % held in the
   config JSON, all user-editable in the UI. The Module 3 comparator runs on
@@ -149,6 +164,22 @@ browser; optional local .json save/load and print/PDF export.
   shares (`shares − soldShares`) — `soldShares` means shares sold BEFORE the
   simulation horizon (already taxed in prior years); sales inside the horizon
   never touch pre-sold shares.
+- D19 (source: professional guide 2026, [BOFiP] to validate): the CESSION
+  gain of RSU/ESPP is NOT a flat PFU-vs-barème choice. For gains acquired in
+  exchange for employee functions: SALARY category by default (progressive
+  scale + CEHR + 10 % employee contribution); EXCEPTION — the fraction of the
+  gain ≤ 3× the "performance financière" (parameterized) stays on PFU
+  (config rates); EXCEPTION — no-risk-of-loss + holding > 2 years: PFU.
+  Gains without function counterpart: PFU. This regime layers on top of D4
+  (the per-year household option remains, now constrained); the engine and
+  Modules 2/3/4 must route the cession gain through it; the 3×-performance
+  test needs a `financialPerformance` parameter per LOT (default = the lot's
+  acquisition gain, H20 — legal definition unverified).
+- D20: Sources — the app displays (pedagogy callouts + printable-sheet
+  footer) links to the origin of the reference guides:
+  https://aurea-wm.fr/fiscalite/rsu/ and https://aurea-wm.fr/fiscalite/espp/
+  The source guide itself is NEVER cited as a document nor bundled: knowledge
+  only, links to the publisher's public pages.
 - D17: Module 5 — Donation (dons de titres). Donating eligible lots (RSU or
   ESPP) to a qualifying organization (intérêt général / RUPA — configurable
   org profile): (a) tax CREDIT = rate × market value of donated shares
@@ -172,6 +203,10 @@ browser; optional local .json save/load and print/PDF export.
 - Anything server-side (by design, see Non-goals).
 - Tax-year VALUES other than 2026 (structure and frozen-rules projection ready
   for later years — see D9).
+- Multi-jurisdiction vesting (gains split across countries worked during the
+  vesting period, treaty allocation): professional-advice territory, flagged
+  by the source guide itself — explicitly out of scope, an informational hint
+  only if relevant dates are detected.
 - Enveloppes/actifs non modélisés (ex. assurance-vie 17.2 %) — only referenced
   as a distinct rate compartment if modeled later.
 - PER simulation and a named tax-product catalog (Girardin, LODEOM, Pinel…):

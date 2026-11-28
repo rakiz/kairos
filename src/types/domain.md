@@ -3,7 +3,10 @@
 Domain types for lots, client context and realized gains. Holds no logic.
 
 - `Lot` is a discriminated union on `kind` (`RsuLot` | `EsppLot`).
+- `availableFromDate` is the sellable date (Q2). The vest-year income is keyed on `vestDate` (RSU) or `purchaseDate` (ESPP), not on `availableFromDate`.
+- D19 inputs per lot: `financialPerformance` (`number | null`, null = acquisition gain of the lot), `performanceBudgetConsumed` (EUR, pre-horizon, absent = 0), `lossRiskAbsent` (exception input, absent = false). Optional so that existing literals (UI) still compile.
+- `RealizedGains` is one entry per past sale year (Q3, design-etrade-import §5.9). `ClientContext.realizedGains` is an array; the qualified part counts in its own year only (H15). `capitalGains` is display context only (B3).
+- `ClientContext.capitalGainsOptionByYear` is sparse (B4): an absent year uses the rules default (PFU). It applies to the PFU-eligible part only.
 - Fields marked inert are carried for later phases (M6, M8, M9, D10); the engine ignores them in Phase 1.
 - Amounts are EUR and rates are fractions (design §0 conventions).
-- `ClientContext.regimeByYear` is sparse: an absent year uses the rules default.
 - `ClientContext.otherInvestableAssets` (EUR) feeds the concentration view; `expectedStockGrowthPct` feeds the unvested projection. Neither affects the Phase 1 tax engine.

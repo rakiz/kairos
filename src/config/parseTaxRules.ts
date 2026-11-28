@@ -23,7 +23,7 @@ import {
 
 const TOP_KEYS = [
   "schemaVersion", "taxYear", "sources", "legalThreshold", "qualifiedPlan", "socialLevies",
-  "flatTax", "capitalGains", "csgDeductible", "incomeTax", "cehr", "espp", "yieldDefaults", "pedagogy",
+  "flatTax", "capitalGains", "cessionRegime", "csgDeductible", "incomeTax", "cehr", "espp", "yieldDefaults", "pedagogy",
   "stressScenarios", "fxRateBasis", "hypotheses",
 ] as const;
 const LOSS = ["realizedCap", "vestBasis"] as const;
@@ -91,6 +91,25 @@ function parseSocialLevies(value: unknown, path: string): TaxRules["socialLevies
         join(activityPath, "nonQualified"),
       ),
     },
+  };
+}
+
+// D19 (design §5.1): integer year, finite multiple >= 0, holding years > 0, salary-part rates in [0, 1].
+function parseCessionRegime(value: unknown, path: string): TaxRules["cessionRegime"] {
+  const obj = asObject(value, path, [
+    "applicableFromYear", "performanceMultiple", "riskLossHoldingYears", "salaryPart",
+  ]);
+  return {
+    applicableFromYear: asNumber(required(obj, path, "applicableFromYear"), join(path, "applicableFromYear"), {
+      integer: true,
+    }),
+    performanceMultiple: asNumber(required(obj, path, "performanceMultiple"), join(path, "performanceMultiple"), {
+      min: 0,
+    }),
+    riskLossHoldingYears: asNumber(required(obj, path, "riskLossHoldingYears"), join(path, "riskLossHoldingYears"), {
+      exclusiveMin: 0,
+    }),
+    salaryPart: parseActivity(required(obj, path, "salaryPart"), join(path, "salaryPart")),
   };
 }
 
@@ -175,6 +194,7 @@ export function parseTaxRules(data: unknown): TaxRules {
         REGIMES,
       ),
     },
+    cessionRegime: parseCessionRegime(required(obj, ROOT, "cessionRegime"), "cessionRegime"),
     csgDeductible: {
       rate: asRate(required(csg, "csgDeductible", "rate"), "csgDeductible.rate"),
       timing: asOneOf(required(csg, "csgDeductible", "timing"), "csgDeductible.timing", CSG_TIMING),

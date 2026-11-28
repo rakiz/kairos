@@ -7,8 +7,15 @@ function fail(message: string): never {
   throw new Error(`Invalid simulation input: ${message}`);
 }
 
+// Tolerance on aggregated fractional share counts (Q7).
+const SHARE_TOLERANCE = 1e-6;
+
 function isNonNegativeFinite(value: number): boolean {
   return Number.isFinite(value) && value >= 0;
+}
+
+function isPositiveFinite(value: number): boolean {
+  return Number.isFinite(value) && value > 0;
 }
 
 // Every price of the lot (nullable inert fields are checked only when set).
@@ -26,21 +33,32 @@ function lotDates(lot: Lot): string[] {
   return [lot.availableFromDate, lot.purchaseDate];
 }
 
+// D19 inputs of the lot (design §4.1, §5.2). Absent optional fields are valid.
+function validateCessionInputs(lot: Lot): void {
+  const who = `lot "${lot.id}"`;
+  if (lot.lossRiskAbsent !== undefined && typeof lot.lossRiskAbsent !== "boolean") {
+    fail(`${who} lossRiskAbsent must be a boolean`);
+  }
+  const performance = lot.financialPerformance;
+  if (performance !== undefined && performance !== null && !isNonNegativeFinite(performance)) {
+    fail(`${who} financialPerformance must be null or finite >= 0`);
+  }
+  const consumed = lot.performanceBudgetConsumed;
+  if (consumed !== undefined && !isNonNegativeFinite(consumed)) {
+    fail(`${who} performanceBudgetConsumed must be finite >= 0`);
+  }
+}
+
 function validateLot(lot: Lot): void {
   const who = `lot "${lot.id}"`;
+  // Lot counts stay integers (design §4.1); fractions apply to sales only (Q7).
   if (!Number.isInteger(lot.shares) || lot.shares <= 0) fail(`${who} shares must be an integer > 0`);
-  if (!Number.isInteger(lot.soldShares) || lot.soldShares < 0 || lot.soldShares > lot.shares) {
-    fail(`${who} soldShares must be an integer between 0 and shares`);
+  if (!Number.isFinite(lot.soldShares) || lot.soldShares < 0 || lot.soldShares > lot.shares) {
+    fail(`${who} soldShares must be between 0 and shares`);
   }
   if (!lotDates(lot).every(isIsoDate)) fail(`${who} dates must be ISO yyyy-mm-dd`);
-  // domain.ts defines availableFromDate as the vest (RSU) or purchase (ESPP) date; a mismatch would shift the vest-year income.
-  if (lot.kind === "RSU" && lot.availableFromDate !== lot.vestDate) {
-    fail(`${who} availableFromDate must equal vestDate`);
-  }
-  if (lot.kind === "ESPP" && lot.availableFromDate !== lot.purchaseDate) {
-    fail(`${who} availableFromDate must equal purchaseDate`);
-  }
   if (!lotPrices(lot).every(isNonNegativeFinite)) fail(`${who} prices must be finite and >= 0`);
+  validateCessionInputs(lot);
 }
 
 function validateLots(input: SimulationInput): Map<string, Lot> {
@@ -66,6 +84,25 @@ function validateContext(input: SimulationInput, rules: TaxRules): void {
   if (payrollEspp && !ctx.esppExcludedFromGrossIncome) {
     fail("esppExcludedFromGrossIncome must be true when an ESPP discount is taxed via payroll");
   }
+  for (const entry of ctx.realizedGains) {
+    if (!Number.isInteger(entry.year)) fail("realizedGains year must be an integer");
+    if (!Number.isFinite(entry.qualifiedGain) || !Number.isFinite(entry.capitalGains)) {
+      fail(`realizedGains of ${entry.year} must be finite`);
+    }
+  }
+  for (const regime of Object.values(ctx.capitalGainsOptionByYear)) {
+    if (regime !== "PFU" && regime !== "BAREME") fail("capitalGainsOptionByYear values must be PFU or BAREME");
+  }
+}
+
+// Horizon (B3, Q7): integer start, every sale inside it (pre-horizon sales are realizedGains).
+function validateHorizon(input: SimulationInput): void {
+  if (!Number.isInteger(input.horizonStartYear)) fail("horizonStartYear must be an integer");
+  for (const sale of input.sales) {
+    if (Number(sale.saleDate.slice(0, 4)) < input.horizonStartYear) {
+      fail(`sale of lot "${sale.lotId}" on ${sale.saleDate} precedes horizonStartYear`);
+    }
+  }
 }
 
 function validateSales(input: SimulationInput, lots: Map<string, Lot>): void {
@@ -76,11 +113,11 @@ function validateSales(input: SimulationInput, lots: Map<string, Lot>): void {
     if (lot === undefined) fail(`sale references unknown lot "${sale.lotId}"`);
     const who = `sale of lot "${sale.lotId}" on ${sale.saleDate}`;
     if (!isIsoDate(sale.saleDate)) fail(`${who}: saleDate must be an ISO date`);
-    if (!Number.isInteger(sale.shares) || sale.shares <= 0) fail(`${who}: shares must be an integer > 0`);
+    if (!isPositiveFinite(sale.shares)) fail(`${who}: shares must be finite and > 0`);
     if (!isNonNegativeFinite(sale.salePricePerShare)) fail(`${who}: price must be finite and >= 0`);
     if (sale.saleDate < lot.availableFromDate) fail(`${who}: saleDate precedes availableFromDate`);
     const total = (sold.get(lot.id) ?? 0) + sale.shares;
-    if (total > lot.shares - lot.soldShares) {
+    if (total > lot.shares - lot.soldShares + SHARE_TOLERANCE) {
       fail(`${who}: cumulative sales exceed the shares still held`);
     }
     sold.set(lot.id, total);
@@ -91,5 +128,6 @@ function validateSales(input: SimulationInput, lots: Map<string, Lot>): void {
 export function validateSimulationInput(input: SimulationInput, rules: TaxRules): void {
   const lots = validateLots(input);
   validateContext(input, rules);
+  validateHorizon(input);
   validateSales(input, lots);
 }

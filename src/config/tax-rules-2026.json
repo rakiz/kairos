@@ -19,6 +19,12 @@
   },
   "flatTax": { "incomeTaxRate": 0.128 },
   "capitalGains": { "regimeDefault": "PFU" },
+  "cessionRegime": {
+    "applicableFromYear": 2025,
+    "performanceMultiple": 3,
+    "riskLossHoldingYears": 2,
+    "salaryPart": { "csgCrdsRate": 0.097, "employeeContributionRate": 0.10 }
+  },
   "csgDeductible": {
     "rate": 0.068,
     "timing": "nPlusOne"
@@ -74,6 +80,16 @@
     { "id": "H16", "claim": "CSG deduction deducted in N+1 from the base of N+1, not in N; timing none disables", "status": "pending", "source": "BOFiP to cite" },
     { "id": "H17", "claim": "RFR simplified: gross items, capital gains included under both regimes; CDHR outside the model", "status": "pending", "source": "BOFiP to cite" },
     { "id": "H18", "claim": "Flat professional deduction 10 % on annualGrossIncome, non-qualified and over-cap; ESPP excluded; statutory cap not modelled", "status": "pending", "source": "BOFiP to cite" },
-    { "id": "H19", "claim": "Amounts rounded to the centime at output (half away from zero); income tax rounding to the euro not modelled", "status": "pending", "source": "design-tax-engine H19" }
+    { "id": "H19", "claim": "Amounts rounded to the centime at output (half away from zero); income tax rounding to the euro not modelled", "status": "pending", "source": "design-tax-engine H19" },
+    { "id": "H20", "claim": "D19 financialPerformance = acquisition gain of the lot (RSU vest x shares; ESPP discount x shares) when null; statutory definition not sourced", "status": "pending", "source": "source guide 2026 (CGP), BOFiP to validate" },
+    { "id": "H21", "claim": "D19 applies to cession sales dated >= applicableFromYear (2025) inside the horizon; earlier sales are legacy (option applies)", "status": "pending", "source": "source guide 2026, BOFiP to validate" },
+    { "id": "H22", "claim": "D19 exception (b): lossRiskAbsent input AND held strictly more than riskLossHoldingYears (2); 29 Feb anniversary -> 28 Feb in non-leap years; whole gain PFU, overrides the budget", "status": "pending", "source": "source guide 2026, BOFiP to validate" },
+    { "id": "H23", "claim": "Gains without employment counterpart (PFU and CEHR/CDHR effects) not modelled; every lot is employment-linked", "status": "pending", "source": "design-tax-engine H23" },
+    { "id": "H24", "claim": "D19 salary part: barème base undeducted (no flat deduction, no CSG 6.8 % deduction), no 50 % allowance; CSG/CRDS 9.7 % + employee contribution 10 %", "status": "pending", "source": "source guide 2026, BOFiP to validate" },
+    { "id": "H25", "claim": "Loss netting (vestBasis negative cession gain): against the same-year salary part first, then the PFU part, residual to unusedLoss; the loss also reduces the salary levy base", "status": "pending", "source": "design-tax-engine H25; not sourced in law" },
+    { "id": "H26", "claim": "Performance budget cumulative per lot in saleDate order within the horizon, not per year nor pro-rata per share; base fixed at horizon start", "status": "pending", "source": "source guide 2026, BOFiP to validate" },
+    { "id": "H27", "claim": "PFU-vs-barème option (B4) applies only to pfuEligibleGain (art. 200 A); PS 18.6 % and CSG deduction 6.8 % under both options; default PFU", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H28", "claim": "Pre-horizon acquisition income (ESPP discount, non-qualified vest) is ignored by the engine; qualified lots are taxed at their in-horizon sale", "status": "pending", "source": "design-tax-engine B1" },
+    { "id": "H29", "claim": "performanceBudgetConsumed = PFU-taxed D19 gain consumed on the lot before the horizon; budget left = multiple x financialPerformance x remaining share - consumed before - consumed in horizon", "status": "pending", "source": "design-tax-engine B2" }
   ]
 }

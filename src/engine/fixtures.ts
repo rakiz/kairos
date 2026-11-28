@@ -18,11 +18,11 @@ export const CTX: ClientContext = {
   householdParts: 1,
   annualGrossIncome: 60000,
   esppExcludedFromGrossIncome: false,
-  realizedGains: null,
+  realizedGains: [],
   otherInvestableAssets: 0,
   expectedStockGrowthPct: 0,
   yields: { ...RULES.yieldDefaults },
-  regimeByYear: {},
+  capitalGainsOptionByYear: {},
 };
 
 export const RSU_BASE: RsuLot = {
@@ -39,12 +39,14 @@ export const ESPP_BASE: EsppLot = {
   discountTaxedViaPayroll: true, currentPricePerShare: 120,
 };
 
+// horizonStartYear defaults to 2026 (the year of the reference cases).
 export function input(
   lots: SimulationInput["lots"],
   sales: SimulationInput["sales"],
   context: ClientContext = CTX,
+  horizonStartYear = 2026,
 ): SimulationInput {
-  return { lots, sales, context };
+  return { lots, sales, context, horizonStartYear };
 }
 
 export function planYear(plan: readonly YearPlanResult[], year: number): YearPlanResult {
@@ -53,6 +55,7 @@ export function planYear(plan: readonly YearPlanResult[], year: number): YearPla
   return found;
 }
 
+// The single result of a year (Q1). Kept under the historical name used by the reference tests.
 export function pfu(plan: readonly YearPlanResult[], year: number): YearTaxResult {
-  return planYear(plan, year).byRegime.PFU;
+  return planYear(plan, year).result;
 }

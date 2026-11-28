@@ -11,10 +11,10 @@ export function defaultClientContext(): ClientContext {
     householdParts: 1,
     annualGrossIncome: 0,
     esppExcludedFromGrossIncome: false,
-    realizedGains: null,
+    realizedGains: [],
     otherInvestableAssets: 0,
     expectedStockGrowthPct: 0,
     yields: { ...RULES.yieldDefaults },
-    regimeByYear: {},
+    capitalGainsOptionByYear: {},
   };
 }

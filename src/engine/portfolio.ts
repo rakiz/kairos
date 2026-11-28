@@ -73,7 +73,8 @@ export function validationError(
   context: ClientContext,
   rules: TaxRules,
 ): string | null {
-  const input: SimulationInput = { lots, sales: [], context };
+  // No sale exists, so the horizon only needs to be a valid integer: the ruleset year stands in.
+  const input: SimulationInput = { lots, sales: [], context, horizonStartYear: rules.taxYear };
   try {
     validateSimulationInput(input, rules);
     return null;

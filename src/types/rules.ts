@@ -42,6 +42,17 @@ export interface ActivityRates {
   employeeContributionRate: number;
 }
 
+export interface CessionRegime {
+  // Integer. Sales dated in this year or later use D19; earlier sales are legacy (H21).
+  applicableFromYear: number;
+  // PFU fraction <= performanceMultiple x financialPerformance, per lot (H20, H26).
+  performanceMultiple: number;
+  // Exception (b): lossRiskAbsent AND held strictly more than this many years (H22).
+  riskLossHoldingYears: number;
+  // Salary part levies (H24): CSG/CRDS + employee contribution.
+  salaryPart: ActivityRates;
+}
+
 // Mirror of tax-rules-2026.json (design §2). Structure only: schemaVersion
 // does not track law changes (S5); a law change is a new taxYear file.
 export interface TaxRules {
@@ -69,6 +80,8 @@ export interface TaxRules {
   capitalGains: {
     regimeDefault: CapitalGainsRegime;
   };
+  // D19: employee-share cession gains (RSU/ESPP) are salary by default (S9).
+  cessionRegime: CessionRegime;
   csgDeductible: {
     rate: number;
     timing: CsgTiming;

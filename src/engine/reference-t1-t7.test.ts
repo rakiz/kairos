@@ -22,7 +22,7 @@ describe("T1 qualified RSU under the cap (PFU)", () => {
   });
   it("CSG deduction 3 400 generated in 2026, applied in 2027", () => {
     expect(y.csgDeductibleCarry).toBeCloseTo(3400, CENTIME);
-    expect(pfu(plan, 2027).csgCarryIn).toBeCloseTo(3400, CENTIME);
+    expect(pfu(plan, 2027).householdTaxableBase).toBeCloseTo(50600, CENTIME);
   });
 });
 
@@ -57,7 +57,7 @@ describe("T3 cap already consumed (unit)", () => {
   it("splits 100 000 with 50 000 of room into 50 000 under and 50 000 over, taxable 25 000", () => {
     const ctx: ClientContext = {
       ...CTX,
-      realizedGains: { year: 2026, qualifiedGain: 250000, capitalGains: 0 },
+      realizedGains: [{ year: 2026, qualifiedGain: 250000, capitalGains: 0 }],
     };
     const room = capRemainingFor(2026, ctx, RULES);
     expect(room).toBeCloseTo(50000, CENTIME);
@@ -172,7 +172,7 @@ describe("D16 remaining shares drive vest-year income (shares - soldShares)", ()
     const lot = { ...ESPP_BASE, shares: 1000, soldShares: 300 };
     const plan = simulatePlan(input([lot], [], { ...CTX, esppExcludedFromGrossIncome: true }), resolve);
     // 54 000 + 14 000
-    expect(planYear(plan, 2026).byRegime.PFU.salaryBase).toBeCloseTo(68000, CENTIME);
+    expect(planYear(plan, 2026).result.salaryBase).toBeCloseTo(68000, CENTIME);
   });
 });
 
