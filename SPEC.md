@@ -145,6 +145,10 @@ browser; optional local .json save/load and print/PDF export.
   app is updated): per-parameter "modified" badge + reset-to-default. (d)
   Overrides persist in the saved .json and are listed on the printable sheet
   (defensibility in meetings).
+- D16: Vesting income and the ESPP discount are computed on the REMAINING
+  shares (`shares − soldShares`) — `soldShares` means shares sold BEFORE the
+  simulation horizon (already taxed in prior years); sales inside the horizon
+  never touch pre-sold shares.
 - Clean, modular, well-typed TypeScript, commented where the tax logic is
   subtle. Implementation order: full file tree first, then core files
   (tax-rules-2026.json, calculation engine, main components, Vite/GitHub

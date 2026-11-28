@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kairos — Direction A · Éditorial patrimonial (maquette)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F6F3EA; --ink:#1A1A18; --muted:#55524A; --hair:#C9C2B0; --oxblood:#8A2F26; --tint:#E9E3D2;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Newsreader",Georgia,serif;font-size:17px;line-height:1.5}
+.num{font-variant-numeric:lining-nums tabular-nums}
+.kicker{font-family:"Libre Franklin",Arial,sans-serif;font-weight:600;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 56px}
+
+/* Bandeau non-conseil : filet d'encre, italique, pas de couleur d'alerte pleine */
+.banner{border-top:3px solid var(--ink);border-bottom:1px solid var(--ink);padding:9px 0;font-size:14.5px;font-style:italic}
+.banner .kicker{color:var(--oxblood);font-style:normal;margin-right:14px}
+
+/* Frontispice */
+.masthead{display:grid;grid-template-columns:1fr auto;align-items:end;padding:30px 0 16px;border-bottom:1px solid var(--ink)}
+.brand{font-size:76px;font-weight:500;letter-spacing:-.025em;line-height:.9;margin:0;font-variation-settings:"opsz" 72}
+.brand-sub{font-style:italic;font-size:19px;color:var(--muted);margin-top:10px}
+.dateline{text-align:right;font-size:14px;color:var(--muted);line-height:1.6}
+.dateline strong{color:var(--ink);font-weight:500}
+
+/* Sommaire : onglets en capitales, soulignement fin */
+nav.tabs{display:flex;gap:34px;padding:0;margin:0;border-bottom:1px solid var(--hair)}
+nav.tabs a{font-family:"Libre Franklin",Arial,sans-serif;font-weight:600;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-decoration:none;padding:14px 0 12px;position:relative}
+nav.tabs a[aria-current="page"]{color:var(--ink)}
+nav.tabs a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ink)}
+nav.tabs a::after{content:"";position:absolute;left:0;right:100%;bottom:-1px;height:1px;background:var(--ink);transition:right .35s ease}
+nav.tabs a:hover::after{right:0}
+
+/* Section diagnostic : asymétrie 7/5 */
+.section{display:grid;grid-template-columns:7fr 5fr;gap:56px;padding:44px 0 36px;border-bottom:1px solid var(--hair)}
+h1.title{font-size:44px;font-weight:400;line-height:1.08;margin:0 0 14px;letter-spacing:-.01em;font-variation-settings:"opsz" 72}
+.deck{font-size:18px;color:var(--muted);max-width:44ch;margin:0}
+.kpis{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink)}
+.kpi{padding:16px 0 0}
+.kpi+.kpi{padding-left:28px;border-left:1px solid var(--hair)}
+.kpi .value{font-size:92px;font-weight:400;line-height:.95;letter-spacing:-.03em;margin:12px 0 8px;font-variation-settings:"opsz" 72}
+.kpi .value small{font-size:.42em;letter-spacing:0;margin-left:.08em}
+.kpi .note{font-size:14.5px;color:var(--muted);font-style:italic}
+
+/* Tableau de lots : filets seuls, pas de fond */
+.block{padding:36px 0}
+.block-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--ink);padding-bottom:8px}
+.block-head h2{font-size:24px;font-weight:500;margin:0;font-variation-settings:"opsz" 36}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th{font-family:"Libre Franklin",Arial,sans-serif;font-weight:600;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:right;padding:12px 10px 8px;border-bottom:1px solid var(--hair)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td{padding:14px 10px;border-bottom:1px solid var(--hair);text-align:right;font-variant-numeric:lining-nums tabular-nums}
+td.lot{text-align:left;padding-left:0}
+td.lot em{display:block;font-size:14px;color:var(--muted)}
+tr.total td{border-bottom:1px solid var(--ink);font-weight:600}
+.status{font-family:"Libre Franklin",Arial,sans-serif;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fn{font-size:13.5px;color:var(--muted);font-style:italic;margin:10px 0 0}
+
+/* Graphique : traits fins, barres d'encre, seuil en rouge d'imprimerie */
+.grid2{display:grid;grid-template-columns:7fr 4fr;gap:56px;padding:36px 0 60px}
+.chart-cap{font-size:14px;color:var(--muted);font-style:italic;margin:6px 0 0}
+.callout{border-left:2px solid var(--oxblood);padding:4px 0 4px 22px;align-self:start}
+.callout h3{font-family:"Libre Franklin",Arial,sans-serif;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--oxblood);margin:0 0 10px;font-weight:700}
+.callout p{font-size:19px;line-height:1.45;margin:0;font-style:italic}
+.callout p+p{margin-top:12px;font-size:16px;font-style:normal;color:var(--muted)}
+
+footer{border-top:1px solid var(--ink);padding:14px 0 28px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
+
+@media print{
+  body{background:#fff}
+  nav.tabs{display:none}
+  .section,.grid2{break-inside:avoid}
+  .banner{border-top-width:2px}
+}
+</style>
+</head>
+<body>
+<div class="banner" role="note"><span class="kicker">Avertissement</span>Outil pédagogique — simulation indicative. Ne constitue ni un conseil en investissement ni une consultation fiscale. Le conseil relève du CGP.</div>
+
+<div class="wrap">
+  <header class="masthead">
+    <div>
+      <h1 class="brand">kairos</h1>
+      <p class="brand-sub">Simulateur RSU / ESPP, cadre fiscal 2026</p>
+    </div>
+    <div class="dateline">
+      <span class="kicker">Dossier de démonstration</span><br>
+      <strong>Couple, 2 parts</strong> · Rendez-vous du 27&nbsp;novembre&nbsp;2026<br>
+      Cours de référence&nbsp;: <span class="num">168,90&nbsp;€</span>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Modules">
+    <a href="#" aria-current="page">Diagnostic</a>
+    <a href="#">Runway</a>
+    <a href="#">Comparateur</a>
+    <a href="#">Scénarios</a>
+  </nav>
+
+  <section class="section">
+    <div>
+      <p class="kicker">Module 1</p>
+      <h1 class="title">Diagnostic de concentration</h1>
+      <p class="deck">Part du patrimoine financier investi dans les titres de l’employeur, lots acquis et non acquis compris.</p>
+    </div>
+    <div class="kpis">
+      <div class="kpi">
+        <span class="kicker">Concentration</span>
+        <div class="value num">68<small>&nbsp;%</small></div>
+        <p class="note">RSU et ESPP rapportés au patrimoine total de 2&nbsp;000&nbsp;k€.</p>
+      </div>
+      <div class="kpi">
+        <span class="kicker">Stock RSU</span>
+        <div class="value num">1,2<small>&nbsp;M€</small></div>
+        <p class="note">RSU seuls&nbsp;; 194&nbsp;k€ d’ESPP en sus.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>Lots détenus</h2>
+      <span class="kicker">Valeurs au cours de référence</span>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Lot</th><th>Statut</th><th>Titres</th><th>Base d’acquisition</th><th>Cours</th><th>Valeur</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="lot">RSU qualifié<em>Plan 2023-B</em></td>
+          <td><span class="status">Acquis</span></td>
+          <td class="num">4&nbsp;800</td>
+          <td class="num">58,20&nbsp;€</td>
+          <td class="num">168,90&nbsp;€</td>
+          <td class="num">810&nbsp;720&nbsp;€</td>
+        </tr>
+        <tr>
+          <td class="lot">RSU non qualifié<em>Plan 2024-A</em></td>
+          <td><span class="status">Non acquis, 03/2027</span></td>
+          <td class="num">2&nbsp;100</td>
+          <td class="num">61,50&nbsp;€</td>
+          <td class="num">168,90&nbsp;€</td>
+          <td class="num">354&nbsp;690&nbsp;€</td>
+        </tr>
+        <tr>
+          <td class="lot">ESPP<em>Achat 06/2026</em></td>
+          <td><span class="status">Acquis</span></td>
+          <td class="num">1&nbsp;150</td>
+          <td class="num">107,80&nbsp;€</td>
+          <td class="num">168,90&nbsp;€</td>
+          <td class="num">194&nbsp;235&nbsp;€</td>
+        </tr>
+        <tr class="total">
+          <td class="lot">Total RSU et ESPP</td>
+          <td></td>
+          <td class="num">8&nbsp;050</td>
+          <td></td>
+          <td></td>
+          <td class="num">1&nbsp;359&nbsp;645&nbsp;€</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="fn">Base d’acquisition&nbsp;: valeur au vesting pour les RSU, juste valeur de marché à la date d’achat pour l’ESPP.</p>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <div class="block-head">
+        <h2>Pipeline de cessions 2026–2028</h2>
+        <span class="kicker">k€ de gain d’acquisition</span>
+      </div>
+      <svg viewBox="0 0 640 260" width="100%" role="img" aria-label="Gain d’acquisition projeté par année, au-dessus du plafond de 300 k€ en 2026" style="margin-top:18px">
+        <g stroke="#C9C2B0" stroke-width="1">
+          <line x1="40" y1="60" x2="620" y2="60" stroke-dasharray="2 4"/>
+          <line x1="40" y1="110" x2="620" y2="110" stroke-dasharray="2 4"/>
+          <line x1="40" y1="160" x2="620" y2="160" stroke-dasharray="2 4"/>
+          <line x1="40" y1="210" x2="620" y2="210"/>
+        </g>
+        <g font-family="Libre Franklin, Arial, sans-serif" font-size="11" fill="#55524A" text-anchor="end">
+          <text x="32" y="64">300</text><text x="32" y="114">200</text><text x="32" y="164">100</text><text x="32" y="214">0</text>
+        </g>
+        <!-- Barres : échelle 0,5 px par k€, base y = 210 -->
+        <rect x="90"  y="40"  width="110" height="170" fill="#1A1A18"/>
+        <rect x="265" y="65"  width="110" height="145" fill="#1A1A18"/>
+        <rect x="440" y="72"  width="110" height="138" fill="#1A1A18"/>
+        <!-- Seuil 300 k€ -->
+        <line x1="40" y1="60" x2="620" y2="60" stroke="#8A2F26" stroke-width="1.5"/>
+        <g font-family="Newsreader, Georgia, serif" font-size="15" fill="#F6F3EA" text-anchor="middle" style="font-variant-numeric:lining-nums tabular-nums">
+          <text x="145" y="82">340</text><text x="320" y="100">290</text><text x="495" y="108">275</text>
+        </g>
+        <g font-family="Libre Franklin, Arial, sans-serif" font-size="12" fill="#55524A" text-anchor="middle">
+          <text x="145" y="234">2026</text><text x="320" y="234">2027</text><text x="495" y="234">2028</text>
+        </g>
+        <text x="612" y="50" text-anchor="end" font-family="Libre Franklin, Arial, sans-serif" font-size="11" letter-spacing="1.2" fill="#8A2F26">PLAFOND 300 K€</text>
+      </svg>
+      <p class="chart-cap">Illustratif&nbsp;: cessions linéaires hypothétiques, non prescriptives. Au-dessus du filet rouge, l’excédent sort du régime du plafond.</p>
+    </div>
+
+    <aside class="callout">
+      <h3>Repère pédagogique</h3>
+      <p>Pourquoi le plafond de 300&nbsp;000&nbsp;€ par année&nbsp;?</p>
+      <p>Au-delà de 300&nbsp;000&nbsp;€ de gain d’acquisition qualifié cédé sur une même année, la fraction excédentaire ne bénéficie plus de l’abattement de 50&nbsp;%. Le calendrier des cessions pèse donc autant que le cours.</p>
+    </aside>
+  </section>
+
+  <footer>
+    <span>Fiche imprimable — même mise en page à l’écran et à l’impression</span>
+    <span class="num">Règles fiscales 2026 · Simulation du 27/11/2026</span>
+  </footer>
+</div>
+</body>
+</html>
