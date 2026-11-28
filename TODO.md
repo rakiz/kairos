@@ -62,6 +62,21 @@ Tasks:
 
 Out of scope: anything server-side.
 
+### Phase 5: Module 5 — Donation (dons de titres)
+
+Objective: the CGP can check which lot blocks to donate and see, per block and
+in total, the tax avoided (latent capital gain + IR credit), the acquisition
+tax possibly still due (D17c), and the net comparison vs "sell then donate
+cash" — printable on the D14 sheet.
+
+Tasks:
+- [ ] `DonationProfile` config (org profiles, credit rates 66/75 %, income ceiling, `acquisitionGainOnDonation` D17c) + hypotheses [BOFiP]
+- [ ] Lot-block selection UI (donation checklist over owned lots) + per-block computation
+- [ ] Comparison view: donate vs sell-then-give-cash (net after tax, same D6-style symmetric net treatment)
+- [ ] Integration in concentration/scenario views + printable sheet section
+
+Out of scope: fiscal receipt workflow (organisme-side), IFI, dons post-mortem.
+
 ### Phase 4: Hardening & release
 
 Objective: production release on GitHub Pages.

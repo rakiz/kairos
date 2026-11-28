@@ -24,4 +24,14 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Runway" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("note")).toBeInTheDocument();
   });
+
+  it("marks only the active tab with the underline that is drawn (after:right-0)", () => {
+    render(<App />);
+    const active = screen.getByRole("button", { name: "Diagnostic" });
+    const inactive = screen.getByRole("button", { name: "Runway" });
+    expect(active).toHaveClass("after:right-0");
+    expect(active).not.toHaveClass("after:right-full");
+    expect(inactive).toHaveClass("after:right-full");
+    expect(inactive).not.toHaveClass("after:right-0");
+  });
 });

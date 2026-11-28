@@ -149,6 +149,19 @@ browser; optional local .json save/load and print/PDF export.
   shares (`shares − soldShares`) — `soldShares` means shares sold BEFORE the
   simulation horizon (already taxed in prior years); sales inside the horizon
   never touch pre-sold shares.
+- D17: Module 5 — Donation (dons de titres). Donating eligible lots (RSU or
+  ESPP) to a qualifying organization (intérêt général / RUPA — configurable
+  org profile): (a) tax CREDIT = rate × market value of donated shares
+  (`donationCredit.rate` per org profile — 66 % standard, 75 % specific orgs,
+  [BOFiP]; income-based ceiling parameterized); (b) latent capital gain is
+  NOT taxed (a donation is not a sale — no PFU on the transferred gain);
+  (c) the qualified ACQUISITION gain on donated shares is controlled by
+  `acquisitionGainOnDonation: "due" | "waived"` (default per BOFiP check —
+  the cession trigger does not obviously fire on a donation; doubtful, must
+  stay visible) [BOFiP]; (d) the module shows, per selected lot block: tax
+  avoided (capital gain + credit earned), tax still due, and a net comparison
+  vs "sell then donate the cash" — same non-advice framing as everything else.
+  All rates/ceilings in the tax-rules JSON (D15).
 - Clean, modular, well-typed TypeScript, commented where the tax logic is
   subtle. Implementation order: full file tree first, then core files
   (tax-rules-2026.json, calculation engine, main components, Vite/GitHub
@@ -161,6 +174,11 @@ browser; optional local .json save/load and print/PDF export.
   for later years — see D9).
 - Enveloppes/actifs non modélisés (ex. assurance-vie 17.2 %) — only referenced
   as a distinct rate compartment if modeled later.
+- PER simulation and a named tax-product catalog (Girardin, LODEOM, Pinel…):
+  explicitly DEFERRED by owner decision (2026-11-28) — the simulator stays
+  RSU/ESPP-focused for now. When built, it will be as a product CATALOG with
+  the non-advice guardrail reinforced (the CGP owns the recommendation), not
+  as generic advice.
 
 ## Original mission brief (verbatim, FR)
 

@@ -6,79 +6,31 @@ Stack reminder: React + Vite + TypeScript + Tailwind v4 via `@tailwindcss/vite` 
 
 ## 1. Tokens (`src/index.css`)
 
-Tailwind v4 reads theme variables from `@theme`. The skeleton below replaces the current one-line file; all values come from ART_DIRECTION.md.
+Implemented as of attempt 5.3. The file is the source of truth; this section describes it.
 
-```css
-@import "tailwindcss";
+**Fonts (self-hosted, zero runtime request).** `@fontsource-variable` packages, imported at the top of `src/index.css`:
+- `@fontsource-variable/newsreader/opsz.css` and `opsz-italic.css`: family `"Newsreader Variable"`, `wght` 200–800 and `opsz` 6–72 axes.
+- `@fontsource-variable/libre-franklin/wght.css`: family `"Libre Franklin Variable"`, `wght` 100–900.
+- No `@font-face` is written by hand; no `public/fonts/` directory. Nothing is loaded from Google Fonts.
+- Figures: Newsreader serves `tnum` (verified with fontTools). Its default digits are lining (glyph bounds verified: `zero`, `four` span 0 to cap height). `lnum` is not served and is not needed.
 
-/* Self-hosted fonts: no third-party request at runtime (local-first, see PRODUCT.md) */
-@font-face {
-  font-family: "Newsreader";
-  src: url("/fonts/newsreader-variable.woff2") format("woff2");
-  font-weight: 400 600;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Newsreader";
-  src: url("/fonts/newsreader-italic-variable.woff2") format("woff2");
-  font-weight: 400 600;
-  font-style: italic;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Libre Franklin";
-  src: url("/fonts/libre-franklin-variable.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-}
+**Tailwind v4 `@theme`** (values match ART_DIRECTION):
+- Colours: `--color-paper` #f6f3ea, `--color-ink` #1a1a18, `--color-ink-muted` #55524a, `--color-hair` #c9c2b0, `--color-tint` #e9e3d2, `--color-oxblood` #8a2f26 (legal 300 k€ threshold only; no utility is used for it in the current components).
+- Fonts: `--font-serif` ("Newsreader Variable", Georgia, serif); `--font-sans` ("Libre Franklin Variable", Arial, sans-serif). Two families only.
+- Type scale: `--text-label` 11 px, `--text-note` 14.5 px, `--text-table` 16 px, `--text-body` 17 px, `--text-deck` 18 px, `--text-h2` 24 px, `--text-display` 44 px, `--text-figure` 92 px, `--text-wordmark` 76 px (masthead wordmark, maquette a.html). Each size carries its paired `--text-*--line-height`.
+- Spacing: `--spacing: 0.25rem` (Tailwind default base); use multiples of 4 and 8.
+- Radii: `--radius-sm` and `--radius-md` at 2 px. `--radius-*: initial` is written to clear the default scale; Tailwind still emits its static `rounded-full` utility when a class is found by scan, so `rounded-full` must not be used.
+- Layout: `--container-page` 1180 px (`max-w-page`), `--container-print` 210 mm.
 
-@theme {
-  /* Colour: monochrome + reserved printing red */
-  --color-paper: #f6f3ea;
-  --color-ink: #1a1a18;
-  --color-ink-muted: #55524a;
-  --color-hair: #c9c2b0;
-  --color-tint: #e9e3d2;
-  --color-oxblood: #8a2f26; /* legal 300 kEUR threshold ONLY */
+**Custom utilities** (`@utility`):
+- `tabular`: `font-variant-numeric: tabular-nums`. Applied to every amount, percentage, count, date and year shown in the UI.
+- `opsz-72`: `font-variation-settings: "opsz" 72`. Applied to the masthead wordmark, the display titles (`h2`) and the headline figures (`KeyFigure`).
 
-  /* Fonts */
-  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
-  --font-sans: "Libre Franklin", Arial, Helvetica, sans-serif;
+**Base layer** (`@layer base`): `html` and `body` background `paper`, text `ink`, body family serif at `--text-body`; `:focus-visible` 2 px ink outline, offset 3 px.
 
-  /* Type scale (name -> size; line-height in paired --text-*--line-height) */
-  --text-label: 0.6875rem;          /* 11 px */
-  --text-label--line-height: 1.4;
-  --text-note: 0.90625rem;          /* 14.5 px */
-  --text-note--line-height: 1.5;
-  --text-table: 1rem;               /* 16 px */
-  --text-table--line-height: 1.45;
-  --text-body: 1.0625rem;           /* 17 px */
-  --text-body--line-height: 1.5;
-  --text-deck: 1.125rem;            /* 18 px */
-  --text-deck--line-height: 1.45;
-  --text-h2: 1.5rem;                /* 24 px */
-  --text-h2--line-height: 1.2;
-  --text-display: 2.75rem;          /* 44 px */
-  --text-display--line-height: 1.08;
-  --text-figure: 5.75rem;           /* 92 px */
-  --text-figure--line-height: 0.95;
+**Motion.** `@media (prefers-reduced-motion: reduce)` disables transitions globally.
 
-  /* Spacing: Tailwind default base (0.25rem); use multiples of 4 and 8 only */
-  --spacing: 0.25rem;
-
-  /* Radii: heritage of print. 2 px maximum. */
-  --radius-*: initial;
-  --radius-sm: 2px;
-  --radius-md: 2px;
-
-  /* Layout */
-  --container-page: 1180px;
-  --container-print: 210mm;
-}
-```
-
-Notes: `--radius-*: initial` clears the default radius scale; `rounded-full` must not be used (ANTI_PATTERNS). Two families only: `font-serif` for figures and body, `font-sans` for labels and tabs. Fonts live in `public/fonts/`; resolve URLs with `import.meta.env.BASE_URL` (base `/kairos/`).
+**Figures.** Lining by default (no deviation). `tabular` gives `tnum`; no `lnum` is declared.
 
 ## 2. Components
 
@@ -99,7 +51,7 @@ Notes: `--radius-*: initial` clears the default radius scale; `rounded-full` mus
 - Full width, `border-collapse`. Head: `font-sans text-label uppercase tracking-[0.12em] text-ink-muted border-b border-hair`, amounts columns right-aligned.
 - Rows: `border-b border-hair`, padding 14 px vertical. Zero zebra, zero fill.
 - Lot cell: name in serif body, plan code in italic note below.
-- Amount cells: `font-serif text-table text-right tabular-nums` with `lining-nums`.
+- Amount cells: `font-serif text-table text-right tabular-nums` (lining figures by default).
 - Status: small-caps label (`font-variant-caps: all-small-caps` on Franklin or uppercase label at 11 px), text only, e.g. "Acquis", "Non acquis, 03/2027".
 - Total row: `border-b border-ink font-medium`.
 - Footnote below the table: italic note explaining "Base d'acquisition" (valeur au vesting for RSU, juste valeur à l'achat for ESPP, SPEC ESPP extension).
@@ -125,7 +77,7 @@ Notes: `--radius-*: initial` clears the default radius scale; `rounded-full` mus
 - No icon. No colour apart from ink.
 
 ### 2.7 Amount (utility component)
-- Single component `Amount({ value, unit })` that renders `font-serif tabular-nums lining-nums` and a non-breaking space before the unit (€, %, k€). Formatting uses `Intl.NumberFormat("fr-FR")` with narrow no-break space thousands separator. Every amount in the app goes through it (enforces D15 and the tabular rule).
+- Single component `Amount({ value, unit })` that renders `font-serif tabular-nums` and a non-breaking space before the unit (€, %, k€). Formatting uses `Intl.NumberFormat("fr-FR")` with narrow no-break space thousands separator. Every amount in the app goes through it (enforces D15 and the tabular rule).
 
 ### 2.8 Buttons, forms, empty state
 - Actions are text buttons in Franklin label size, ink, 1 px underline; no filled button in v1. Destructive actions use ink and an inline confirmation, never red.
@@ -149,7 +101,7 @@ Same page structure, rendered by `@media print` from the same components (no sec
 Print rules: `break-inside: avoid` on blocks; white background; hairlines ≥0.5 px; tabs and buttons hidden; `@page { size: A4; margin: 18mm 16mm; }`.
 
 ## 3. Open verification (blocking before merge)
-1. Newsreader serves `tnum` and `lnum` in the self-hosted build (check with a font inspector or a test page).
+1. Newsreader serves `tnum` in the self-hosted build: verified (fontTools). Default figures are lining: verified (glyph bounds). No `lnum` needed.
 2. Libre Franklin variable file covers the weights used.
 3. `--radius-*: initial` removes the default scale without breaking Tailwind's own components (none are used in v1).
 

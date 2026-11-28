@@ -32,10 +32,10 @@ Scale (px, desktop; print uses the same ratios at 1 pt = 1.33 px):
 | label | 11 | Kickers, tab labels, table heads (Franklin, uppercase) |
 
 Rules:
-- **`font-variant-numeric: lining-nums tabular-nums` is mandatory on every amount, percentage, count and date.** No exception in tables, KPIs, charts or print.
+- **`font-variant-numeric: lining-nums tabular-nums` is mandatory on every amount, percentage, count and date.** Newsreader's default figures are lining (verified 2026-11-28); the applied utility is `tabular-nums` (tnum). No exception in tables, KPIs, charts or print.
 - No text below 11 px. No italic figures.
 - Measure: body copy at most 60–65 characters per line (`max-width: 44–60ch`).
-- Open verification: Newsreader must actually serve `tnum` and `lnum` in the Google Fonts build. Until verified, the implementation is blocked on this check (see DESIGN_SYSTEM.md).
+- Verification: Newsreader serves `tnum` and its default figures are lining (fontTools glyph bounds, 2026-11-28). No deviation. See DESIGN_SYSTEM.md §1.
 
 ## Palette
 
