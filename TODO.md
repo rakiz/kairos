@@ -1,0 +1,74 @@
+# TODO
+
+<!-- Project roadmap: one phase = one block under "Phases", sequential order.
+     Each phase has a demonstrable objective (what can be shown at the end of
+     it) — no catch-all phases.
+     Format contract: TODO.md is the roadmap ONLY — phase blocks with task
+     checkboxes, no design detail. Detail lives in INPROGRESS.md (the one
+     active task) and SPEC.md (stable decisions). A task checkbox is ticked by
+     the orchestrator at task completion, and only when every INPROGRESS step
+     is ticked or dropped (dev-workflow skill §1). -->
+
+## Context
+
+Pedagogical RSU/ESPP simulator for a CGP, 100% client-side (GitHub Pages),
+French 2026 tax framework. React/Vite/TS/Tailwind/Recharts, Vitest on the tax
+engine. Local-first: no backend, no client data transmission; GET-only external
+fetches (FX rates, rules update check) with silent offline fallbacks. Design
+decisions D1–D11 live in SPEC.md.
+
+## Phases
+
+### Phase 1: Foundations — tax engine + deployable shell
+
+Objective: a GitHub Pages deploy showing a placeholder tab, with the typed
+2026 tax engine and its hand-computable Vitest reference suite.
+
+Tasks:
+- [x] Scaffold Vite + React + TS + Tailwind; `base` for /<repo>/; tab/state navigation (no absolute routes); `.github/workflows/deploy.yml`
+- [x] `src/config/tax-rules-2026.json` schema (D1–D5: legalThreshold, scales x householdParts, CEHR + filingStatus, lossTreatment, capitalGainsRegime, fxRateBasis) + typed loader + `schemaVersion`
+- [x] Engine core: qualified/non-qualified acquisition gain + capital gain, simulated household income-tax scale (D5), PS/PFU vs barème (D4), loss treatment (D2) — ESPP rules in engine scope (D10)
+- [x] Vitest reference tests per docs/design-tax-engine.md §6 (hand-computed cases; Module-3 `P*` deferred to Phase 3)
+- [x] Permanent non-advice banner
+
+Out of scope: lot CRUD UI, FX fetch, modules 1–4 UI.
+
+### Phase 2: Data model, lots & FX
+
+Objective: a CGP can enter or import a real client file (RSU + ESPP, USD,
+couple) and see it typed, persisted and exportable.
+
+Tasks:
+- [ ] Discriminated union `Lot = RsuLot | EsppLot` + `ClientContext` (holder, currency, soldShares, availableFromDate, ageDate, filingStatus, realizedGainsYTD per D1/D7/D10; yield profiles secure/medium/risky defaults 3/5/7, user-editable per D13)
+- [ ] CRUD forms + 1-click demo dataset "Cas type Tech" (qualified, non-qualified, ESPP, USD lot)
+- [ ] Tolerant generic CSV import (column mapping, decimal comma, `;`/`,` separators, rejected-line report) + local `.json` export/import
+- [ ] E*TRADE export import (D12): dedicated parser (RSU vesting + ESPP purchase exports), preview with editable mapping, rejected-line report
+- [ ] FX rates via frankfurter.app (ECB, no API key, GET-only) with permanent cache, manual-entry fallback, `fxRateBasis` config (D11)
+- [ ] localStorage persistence
+
+Out of scope: modules 1–4 computation UI.
+
+### Phase 3: Pedagogical modules 1–4
+
+Objective: the full CGP meeting flow — diagnostic, fiscal runway, sell-now
+comparator, scenario comparison, printable sheet.
+
+Tasks:
+- [ ] Module 1: concentration ratios, unvested pipeline, accumulation alert, price stress tests
+- [ ] Module 2: runway (D8 lot ordering + fractioning, D3 target vs legal threshold, D9 frozen-rules flag, separate non-qualified/ESPP sale policy)
+- [ ] Module 3: sell-now-vs-wait comparator (D6 symmetric net definition, total + annualized rebound)
+- [ ] Module 4: 3-scenario comparator + complete-plan PDF export via `@media print` (D14: context, lots, diagnostic, sale plan, charts, explanations, banner, rules filename, simulation date)
+- [ ] ESPP pedagogy markers (discount taxed at purchase vs gain at sale, D10 recurring plan projection)
+
+Out of scope: anything server-side.
+
+### Phase 4: Hardening & release
+
+Objective: production release on GitHub Pages.
+
+Tasks:
+- [ ] "Check for updated tax rules" — GET of a ruleset published on the repo (v2 agreement), silent fallback to the bundled JSON
+- [ ] Print/PDF QA, accessibility pass, bundle-size check
+- [ ] CGP-facing README (usage + legal disclaimer), first release tag
+
+Out of scope: 2027+ tax VALUES (frozen-rules projection only, D9).

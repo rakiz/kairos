@@ -1,0 +1,9 @@
+# rules.ts
+
+Types mirroring `config/tax-rules-2026.json` one-to-one, plus the override shapes.
+
+- `TaxRules` is the validated form of a ruleset. Only `parseTaxRules` (config) produces it.
+- `RuleOverrides` is a recursive partial. An array of `{id}` objects takes `CollectionOverride`: a patch array merges by id, `{ replaceAll }` swaps the collection.
+- `DeepPartial<T>` is exported as the design §1 contract. `RuleOverrides` does not use it: a whole-array partial cannot express a collection patch, which needs `CollectionOverride`.
+- `EffectiveRules` carries the overridden rules and the dotted paths that changed.
+- Runtime rejection of `schemaVersion` / `taxYear` overrides is the config layer's job; the types only describe the shape.

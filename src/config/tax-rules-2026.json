@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "taxYear": 2026,
+  "sources": ["service-public barème de l'IR, millésime revenus 2025 — PLACEHOLDER for revenus 2026 (H13)"],
+  "legalThreshold": 300000,
+  "qualifiedPlan": {
+    "allowanceRate": 0.5,
+    "allowanceRegimes": [],
+    "lossTreatment": "realizedCap"
+  },
+  "socialLevies": {
+    "capitalGainsRate": 0.186,
+    "qualifiedFractionRate": 0.186,
+    "qualifiedBase": "gross",
+    "activity": {
+      "qualifiedOverCap": { "csgCrdsRate": 0.097, "employeeContributionRate": 0.10 },
+      "nonQualified": { "csgCrdsRate": 0.097, "employeeContributionRate": 0.0 }
+    }
+  },
+  "flatTax": { "incomeTaxRate": 0.128 },
+  "capitalGains": { "regimeDefault": "PFU" },
+  "csgDeductible": {
+    "rate": 0.068,
+    "timing": "nPlusOne"
+  },
+  "incomeTax": {
+    "scalePerPart": [
+      { "id": "t1", "upTo": 11600, "rate": 0.00 },
+      { "id": "t2", "upTo": 29579, "rate": 0.11 },
+      { "id": "t3", "upTo": 84577, "rate": 0.30 },
+      { "id": "t4", "upTo": 181917, "rate": 0.41 },
+      { "id": "t5", "upTo": null, "rate": 0.45 }
+    ],
+    "flatProfessionalDeductionRate": 0.10,
+    "partStep": 0.5,
+    "baseParts": { "single": 1, "couple": 2 }
+  },
+  "cehr": {
+    "single": [
+      { "id": "c1", "from": 250000, "rate": 0.03 },
+      { "id": "c2", "from": 500000, "rate": 0.04 }
+    ],
+    "couple": [
+      { "id": "c1", "from": 500000, "rate": 0.03 },
+      { "id": "c2", "from": 1000000, "rate": 0.04 }
+    ]
+  },
+  "espp": { "discountTaxedViaPayrollDefault": true },
+  "yieldDefaults": { "securePct": 0.03, "mediumPct": 0.05, "riskyPct": 0.07 },
+  "stressScenarios": [
+    { "id": "drop20", "priceChangePct": -0.20 },
+    { "id": "drop35", "priceChangePct": -0.35 },
+    { "id": "drop50", "priceChangePct": -0.50 },
+    { "id": "rise30", "priceChangePct": 0.30 }
+  ],
+  "fxRateBasis": "spotAtDate",
+  "hypotheses": [
+    { "id": "H1", "claim": "50 % allowance on qualified gain, IR only (S8)", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H2", "claim": "Over-cap fraction taxed as salary: CSG/CRDS 9.7 % + employee contribution 10 %", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H3", "claim": "Non-qualified vest gain: CSG/CRDS 9.7 %, no employee contribution", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H4", "claim": "Deductible CSG scope = qualified fraction (both regimes) and capital gain under BAREME; not under PFU (S6)", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H5", "claim": "CEHR marginal bands; couple thresholds doubled; base = RFR (H17)", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H6", "claim": "PS base for the qualified gain = gross, before allowance (S8, doubt flagged by deep review)", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H7", "claim": "ESPP payroll=true: discount in salary base, undeducted, no levy; false: CSG/CRDS 9.7 % added", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H8", "claim": "Capital losses: same-year netting only, remainder stored as unusedLoss, no carry-forward", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H9", "claim": "No AGE-date allowance regime for 2026 (allowanceRegimes empty)", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H10", "claim": "Parent-isole and single-parent rules not modelled", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H11", "claim": "fxRateBasis default spotAtDate", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H12", "claim": "Attributable IR = with-events (incl. carry) minus baseline (other income only, flat-deducted)", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H13", "claim": "Revenus-2026 scale pending official publication; values = revenus-2025 scale (placeholder)", "status": "pending", "source": "service-public, revenus 2025" },
+    { "id": "H14", "claim": "Family quotient simplified: uniform division, no half-part cap", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H15", "claim": "realizedGains applies to its year only; later years count 0", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H16", "claim": "CSG deduction deducted in N+1 from the base of N+1, not in N; timing none disables", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H17", "claim": "RFR simplified: gross items, capital gains included under both regimes; CDHR outside the model", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H18", "claim": "Flat professional deduction 10 % on annualGrossIncome, non-qualified and over-cap; ESPP excluded; statutory cap not modelled", "status": "pending", "source": "BOFiP to cite" },
+    { "id": "H19", "claim": "Amounts rounded to the centime at output (half away from zero); income tax rounding to the euro not modelled", "status": "pending", "source": "design-tax-engine H19" }
+  ]
+}
