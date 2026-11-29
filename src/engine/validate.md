@@ -1,6 +1,6 @@
 # validate.ts
 
-`validateSimulationInput(input, rules)` enforces design §5.2 (as amended by the arbitrations of design-etrade-import §5.8) before any computation.
+`validateSimulationInput(input, rules)` enforces design §5.2 (as amended by the arbitrations of design-etrade-import §5.9) before any computation.
 It throws a plain `Error` naming the offending lot or sale on the first violation:
 
 - Lot integrity: unique ids, integer shares > 0, `soldShares` between 0 and shares. Lot counts stay integers; fractions apply to sales only.

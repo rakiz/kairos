@@ -21,7 +21,7 @@ interface LotCommon {
   // Integer, 0 <= soldShares <= shares. Sold before the simulation starts.
   soldShares: number;
   // Sellable date (vendiabilité), ISO yyyy-mm-dd. Not the income year: the vest-year income is keyed
-  // on vestDate / purchaseDate (Q2, design-etrade-import §5.8).
+  // on vestDate / purchaseDate (Q2, design-etrade-import §5.9).
   availableFromDate: string;
   // D19 (H20), EUR. null/absent -> acquisition gain of the lot (vest or discount x shares).
   financialPerformance?: number | null;
