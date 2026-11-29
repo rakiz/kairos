@@ -25,7 +25,7 @@ kairos does not decide. It shows the mechanics so that the CGP can decide with t
 
 - **Pedagogy, never advice.** The non-advice notice is permanent on screen and on the print sheet. Copy describes mechanisms, never recommends an action. The CGP alone owns the recommendation (SPEC.md Non-goals).
 - **Every number is a parameter** (D15). No tax rate, threshold or yield is hardcoded in UI code. Overrides are visible and listed on the sheet (D15d, D3).
-- **Local-first, absolute.** No backend, no account, no client data leaves the browser. The only outbound requests are GET-only reference data (FX rates, D11). Client data is never in a request.
+- **Local-first, absolute.** No backend, no account. The only outbound request is the GET for FX rates (D11), carrying the currency pair and a date derived from the lots or the session day; no other client data leaves the browser, and no amount, identifier, holder or context is ever in a request.
 - **Assumptions are visible.** A figure without its hypothesis (year, rules file, frozen-rules flag, FX basis) is a defect (D9, D11).
 
 ## Users and contexts
@@ -61,6 +61,6 @@ kairos does not decide. It shows the mechanics so that the CGP can decide with t
 - A CGP can load the demo dataset and open Module 1 in under 10 seconds (proposed target, to be measured).
 - Every figure on screen has a visible source line (rules year, frozen flag or assumption).
 - The print sheet produced from a given state matches the on-screen figures exactly.
-- No network request carries user-entered data (verifiable in browser devtools).
+- The only network request is the FX GET (currency pair + lot-derived or session date), no other client value; no request carries an amount, identifier or context (verifiable in browser devtools).
 
 Governed by SPEC.md D1–D16 · 2026-11-28

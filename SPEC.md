@@ -12,8 +12,10 @@ ESPP equity compensation under the French 2026 tax framework, built for a CGP
 concentration risk, vested/unvested lot accumulation, the time cost of holding,
 and the effect of the annual 300,000 EUR qualified-acquisition-gain cap.
 Strictly pedagogical: no personalized financial or tax advice — a permanent
-disclaimer states the CGP alone provides advice. No backend, no data leaves the
-browser; optional local .json save/load and print/PDF export.
+disclaimer states the CGP alone provides advice. No backend; the only outbound
+request is the FX-rate GET, carrying the currency pair and a date derived from
+the lots or the session day and no other client data; manual entry is the
+offline fallback; optional local .json save/load and print/PDF export.
 
 ## Goals
 
@@ -43,7 +45,10 @@ browser; optional local .json save/load and print/PDF export.
 
 - No personalized financial/tax advice: permanent pedagogical disclaimer;
   the CGP alone owns the recommendation.
-- No backend, no database, no API keys, no client data transmission.
+- No backend, no database, no API keys. The only outbound request is the
+  FX-rate GET, carrying the currency pair and a date derived from the lots or
+  the session day; no other client data is transmitted. Manual entry is the
+  offline fallback.
 - Not a tax return preparer; simplified household-scale simulation only.
 
 ## Constraints
@@ -65,8 +70,12 @@ browser; optional local .json save/load and print/PDF export.
   computed by simulating the full progressive scale (tranches x householdParts
   in the JSON) — TMI is an OUTPUT, never an input.
 - Data model v1 is multi-currency and multi-holder: `currency` + FX rates from
-  frankfurter.app (ECB reference rates — free, open-source, NO API key, CORS,
-  history since 1999; GET-only so no client data leaves the browser).
+  api.frankfurter.dev/v2, provider route `providers/ecb` (ECB reference rates — free,
+  open-source, NO API key, CORS, history since 1999 (1999-01-04); GET-only). The
+  only outbound request is one GET per missing pair, `https://api.frankfurter.dev/v2/providers/ecb/rate/{currency}/eur?date=YYYY-MM-DD` (optionally `&expand=providers` on a revalidation),
+  carrying only the provider path, the ISO currency code, the ISO date and the optional public `expand` flag (the currency pair and a date derived from the lots or the session day); no amount,
+  identifier, holder or context; `credentials: "omit"`, `referrerPolicy: "no-referrer"`,
+  `cache: "no-store"`, no headers, no body (ANTI_PATTERNS #23 deviation, FX design §14; accepted O2 2026-11-29).
   Historical rates are immutable → permanently cached (localStorage + .json
   save); manual entry is the offline fallback; non-business days resolve to the
   last published rate. `fxRateBasis` config key selects the fiscal convention
@@ -116,7 +125,7 @@ browser; optional local .json save/load and print/PDF export.
   alert + discount taxed in-simulation), optional `offeringStartFmv` (lookback),
   and `EsppPlan { contributionPct, periodMonths, discountPct, lookback }` to
   project recurring accumulation into concentration/pipeline.
-- D11: FX source = frankfurter.app (ECB, no API key, GET-only, cached
+- D11: FX source = api.frankfurter.dev/v2, provider route `providers/ecb` (ECB, no API key, GET-only, cached
   permanently since historical rates are immutable; manual offline fallback;
   last published rate for non-business days); `fxRateBasis` selects the fiscal
   convention [BOFiP to validate]. Tax-rules updates stay human-validated in
