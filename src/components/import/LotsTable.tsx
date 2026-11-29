@@ -66,7 +66,7 @@ export default function LotsTable({ result }: LotsTableProps) {
       </table>
       {refused.size > 0 && (
         <p className="mt-3 font-serif text-note italic text-ink">
-          Devise USD : non simulable tant que non converti. Lots concernés : {[...refused].join(", ")}.
+          Devise USD : non simulable tant que non convertie au dossier ; la conversion FX se fait à l’ajout ; simulation non branchée. Lots concernés : {[...refused].join(", ")}.
         </p>
       )}
       <p className="mt-3 font-serif text-note italic text-ink-muted">

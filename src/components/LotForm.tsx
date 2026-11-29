@@ -1,7 +1,10 @@
 // RULE-DEVIATION: UX §8 - validation au submit, pas au blur (formulaire court, erreurs agrégées)
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RULES } from "../data/defaults";
 import { validationError } from "../engine/portfolio";
+import { toReportedLot } from "../fx/convert";
+import { requiredPairs } from "../fx/pairs";
+import { type FxStore, lookupFxRate } from "../fx/store";
 import type { ClientContext, EsppLot, Lot, RsuLot } from "../types/domain";
 import { parseDecimal, quote } from "../util/format";
 import { errorLine, explainEngineError } from "../util/engineMessages";
@@ -9,9 +12,11 @@ import { errorLine, explainEngineError } from "../util/engineMessages";
 interface LotFormProps {
   // Absent in add mode.
   initial?: Lot;
-  // Every other lot: the candidate is validated together with them.
+  // The EUR views of the other lots: the candidate is validated together with them, in EUR.
   otherLots: readonly Lot[];
   context: ClientContext;
+  // Converts the candidate through the same rule as the dossier (§4.5): the raw candidate is what gets saved.
+  fx: FxStore;
   onSave: (lot: Lot) => void;
   onCancel: () => void;
 }
@@ -144,9 +149,18 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
   );
 }
 
-export default function LotForm({ initial, otherLots, context, onSave, onCancel }: LotFormProps) {
+export default function LotForm({ initial, otherLots, context, fx, onSave, onCancel }: LotFormProps) {
   const [form, setForm] = useState<FormState>(() => (initial ? formFrom(initial) : emptyForm()));
   const [error, setError] = useState<FieldError | null>(null);
+  const [awaiting, setAwaiting] = useState(false);
+  // A pending conversion may settle after the user cancelled: the save must then not happen.
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
   // The error goes under its field when this form shows that field, else at the top of the form.
@@ -154,20 +168,39 @@ export default function LotForm({ initial, otherLots, context, onSave, onCancel 
   const topError = error !== null && (error.field === null || !SHOWN_FIELDS.includes(error.field)) ? error : null;
   const unvested = form.kind === "RSU" && form.status === "unvested";
 
+  // The engine's own rules decide on the EUR view of the candidate (ANTI_PATTERNS B22, D15b, §4.5).
+  const decide = (lot: Lot) => {
+    const view = toReportedLot(lot, (currency, date) => lookupFxRate(fx, currency, date), fx.todayIso);
+    if (view.lot === null) {
+      setError({ field: null, text: view.reason ?? "conversion en attente du taux BCE" });
+      return;
+    }
+    const engineError = validationError([...otherLots, view.lot], context, RULES);
+    if (engineError !== null) {
+      setError(explainEngineError(engineError));
+      return;
+    }
+    setError(null);
+    onSave(lot);
+  };
+
   const submit = () => {
     const built = buildLot(form, initial);
     if ("error" in built) {
       setError(built.error);
       return;
     }
-    // The engine's own rules decide: the UI does not duplicate them (ANTI_PATTERNS B22, D15b).
-    const engineError = validationError([...otherLots, built.lot], context, RULES);
-    if (engineError !== null) {
-      setError(explainEngineError(engineError));
+    const view = toReportedLot(built.lot, (currency, date) => lookupFxRate(fx, currency, date), fx.todayIso);
+    if (view.status !== "pending") {
+      decide(built.lot);
       return;
     }
-    setError(null);
-    onSave(built.lot);
+    setAwaiting(true);
+    void fx.resolveMany(requiredPairs([built.lot], fx.todayIso), { basis: fx.basis }).then(() => {
+      if (!alive.current) return;
+      setAwaiting(false);
+      decide(built.lot);
+    });
   };
 
   return (
@@ -266,7 +299,9 @@ export default function LotForm({ initial, otherLots, context, onSave, onCancel 
         <p role="alert" className="mt-4 mb-0 font-serif text-note text-ink">{errorLine(topError.text)}</p>
       )}
       <div className="mt-6 flex gap-6">
-        <button type="submit" className={ACTION}>Enregistrer le lot</button>
+        <button type="submit" className={ACTION} disabled={awaiting}>
+          {awaiting ? "Conversion en attente du taux BCE…" : "Enregistrer le lot"}
+        </button>
         <button type="button" onClick={onCancel} className="cursor-pointer border-b border-hair pb-px font-sans text-label font-semibold tracking-[0.14em] text-ink-muted uppercase">
           Annuler
         </button>

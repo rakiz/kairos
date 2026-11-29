@@ -10,7 +10,10 @@ import Amount from "./Amount";
 type Regime = "PFU" | "BAREME";
 
 interface ContextFormProps {
+  // The EUR lots the engine sees (converted views only).
   lots: readonly Lot[];
+  // Dossier lots left out of `lots`: shown as a count, since the engine does not verify them (§4.5).
+  unverified?: { pending: number; excluded: number };
   context: ClientContext;
   onSave: (context: ClientContext) => void;
   // Years that get a capital-gains regime field (the import's past-sale years and horizon year). Empty = no field.
@@ -83,7 +86,7 @@ function read(text: string, field: string, name: string): number | FieldError {
   return value === null ? { field, text: `valeur attendue en nombre pour ${quote(name)}.` } : value;
 }
 
-export default function ContextForm({ lots, context, onSave, regimeYears = [], hideEsppFlag = false, esppExcludedFromGrossIncome }: ContextFormProps) {
+export default function ContextForm({ lots, unverified, context, onSave, regimeYears = [], hideEsppFlag = false, esppExcludedFromGrossIncome }: ContextFormProps) {
   const [form, setForm] = useState<FormState>(() => formFrom(context));
   const [error, setError] = useState<FieldError | null>(null);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -207,6 +210,12 @@ export default function ContextForm({ lots, context, onSave, regimeYears = [], h
       </Field>
       {topError !== null && (
         <p role="alert" className="col-span-3 m-0 font-serif text-note text-ink">{errorLine(topError.text)}</p>
+      )}
+      {unverified !== undefined && unverified.pending + unverified.excluded > 0 && (
+        <p className="col-span-3 m-0 font-serif text-note italic text-ink-muted">
+          {unverified.pending + unverified.excluded} lot(s) non converti(s) ({unverified.pending} en attente,{" "}
+          {unverified.excluded} exclus), non vérifiés par le moteur.
+        </p>
       )}
       <div className="col-span-3">
         <button type="submit" className={ACTION}>Enregistrer le contexte</button>

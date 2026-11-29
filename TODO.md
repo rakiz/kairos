@@ -13,8 +13,10 @@
 
 Pedagogical RSU/ESPP simulator for a CGP, 100% client-side (GitHub Pages),
 French 2026 tax framework. React/Vite/TS/Tailwind/Recharts, Vitest on the tax
-engine. Local-first: no backend, no client data transmission; GET-only external
-fetches (FX rates, rules update check) with silent offline fallbacks. Design
+engine. Local-first: no backend, no client data transmission beyond the single
+documented FX GET (currency pair + lot-derived dates, D11/#23); GET-only
+external fetches (FX rates, rules update check) with offline fallbacks that are
+always visible, never silent (D11, ANTI_PATTERNS #22). Design
 decisions D1–D11 live in SPEC.md.
 
 ## Phases
@@ -43,7 +45,8 @@ Tasks:
 - [x] CRUD forms + 1-click demo dataset "Cas type Tech" (qualified, non-qualified, ESPP, USD lot)
 - [ ] Tolerant generic CSV import (column mapping, decimal comma, `;`/`,` separators, rejected-line report) + local `.json` export/import
 - [x] E*TRADE export import (D12): dedicated parser (RSU vesting + ESPP purchase exports), preview with editable mapping, rejected-line report
-- [ ] FX rates via frankfurter.app (ECB, no API key, GET-only) with permanent cache, manual-entry fallback, `fxRateBasis` config (D11)
+- [x] FX rates via frankfurter.dev (ECB provider route, no API key, GET-only) with permanent cache, manual-entry data path, `fxRateBasis` config (D11): core + Diagnostic/forms wiring (docs/design-fx-rates.md deliverables 1-2); manual-rate UI deferred (O4); cache export deferred (see line 44)
+- [ ] FX conversion of the E*TRADE import preview (D11, docs/design-fx-rates.md deliverable 3): convert the PARSED lines (vest/purchase price at their date, current price at today's rate), not `committedLots`; pass `fx` through `EtradeImportView`/`LotsTable`; reconcile `PRIVACY_NOTICE`, `App.test.tsx:18`, `import.test.tsx:110,122` and the `nonSimulableLots` guard; extend the §14 deviation record
 - [ ] localStorage persistence
 
 Out of scope: modules 1–4 computation UI.

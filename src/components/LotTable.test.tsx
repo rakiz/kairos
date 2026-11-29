@@ -14,7 +14,10 @@ function lot(id: string): RsuLot {
 
 describe("LotTable read-only imported lots (B5)", () => {
   it("shows an imported lot read-only, and keeps the edit action on a manual lot", () => {
-    render(<LotTable lots={[lot("imported-1"), lot("manual-1")]} importedIds={new Set(["imported-1"])} onEdit={vi.fn()} onRemove={vi.fn()} />);
+    const lots = [lot("imported-1"), lot("manual-1")];
+    // EUR lots are their own converted view (FX §4.4: same reference, no rate).
+    const reported = new Map(lots.map((entry) => [entry.id, { status: "converted" as const, lot: entry, original: null, reason: null }]));
+    render(<LotTable lots={lots} reported={reported} importedIds={new Set(["imported-1"])} onEdit={vi.fn()} onRemove={vi.fn()} />);
     expect(screen.getAllByText("lot importé — lecture seule")).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Modifier" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Supprimer" })).toHaveLength(2);

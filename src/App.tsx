@@ -4,11 +4,22 @@ import DisclaimerBanner from "./components/DisclaimerBanner";
 import Diagnostic from "./components/Diagnostic";
 import EtradeImportView from "./components/import/EtradeImportView";
 import ImportCompletion from "./components/import/ImportCompletion";
+import { RULESETS } from "./config/rulesets";
+import { requiredPairs } from "./fx/pairs";
+import { createFxStore } from "./fx/store";
+import { useFxRates } from "./hooks/useFxRates";
 import { usePortfolio } from "./hooks/usePortfolio";
 
 // Import sits after Diagnostic: it feeds the dossier that Diagnostic reads.
 const TABS = ["Diagnostic", "Import", "Runway", "Comparateur", "Scénarios"] as const;
 type Tab = (typeof TABS)[number];
+
+// The only clock read of the app: the FX day is fixed at mount (the store takes it once).
+function localIsoToday(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 // Underline: the inactive tab carries after:right-full (hidden); the active tab
 // carries after:right-0 only. Hover on an inactive tab draws it from the left.
@@ -22,10 +33,15 @@ const TAB_INACTIVE = `${TAB_BASE} text-ink-muted after:right-full hover:after:ri
 const SECTION_TITLE = "mt-3 mb-4 font-serif text-display font-normal tracking-[-0.01em] opsz-72";
 const KICKER = "m-0 font-sans text-label font-semibold tracking-[0.14em] text-ink-muted uppercase";
 
-export default function App() {
+export default function App({ todayIso }: { todayIso?: string } = {}) {
   const [activeTab, setActiveTab] = useState<Tab>("Diagnostic");
   // Held here, not in the Diagnostic tab, so the dossier survives a tab switch.
   const portfolio = usePortfolio();
+  // Created once: the store's day (`todayIso`) is fixed at mount, and tests inject it through the prop.
+  const [fx] = useState(() =>
+    createFxStore({ todayIso: todayIso ?? localIsoToday(), basis: RULESETS[0].fxRateBasis }),
+  );
+  useFxRates(fx, requiredPairs(portfolio.lots, fx.todayIso), { basis: RULESETS[0].fxRateBasis });
 
   return (
     <div className="min-h-screen">
@@ -77,7 +93,7 @@ export default function App() {
 
         <main className="grid grid-cols-12 gap-x-14 gap-y-11 py-11">
           {activeTab === "Diagnostic" ? (
-            <Diagnostic portfolio={portfolio} />
+            <Diagnostic portfolio={portfolio} fx={fx} />
           ) : activeTab === "Import" ? (
             <section className="col-span-12">
               <EtradeImportView

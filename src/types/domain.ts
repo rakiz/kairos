@@ -14,7 +14,8 @@ interface LotCommon {
   label: string;
   // Informative in Phase 1 (M8); grouping by holder comes in Phase 2.
   holder: string;
-  // ISO 4217. Informative: engine amounts are already in EUR (D11).
+  // ISO 4217. The stored amounts stay in this currency; the views that feed the engine are EUR, converted at
+  // the rate of each date (D11, src/fx/convert.ts).
   currency: string;
   // Integer > 0.
   shares: number;
@@ -44,7 +45,7 @@ export interface RsuLot extends LotCommon {
   // Inert in Phase 1 (M9): abondement.
   purchasePricePerShare: number | null;
   plannedSaleYear: number | null;
-  // EUR.
+  // In the lot currency (LotCommon.currency), converted to EUR in the view (src/fx/convert.ts).
   vestPricePerShare: number;
   currentPricePerShare: number;
 }
@@ -52,7 +53,7 @@ export interface RsuLot extends LotCommon {
 export interface EsppLot extends LotCommon {
   kind: "ESPP";
   purchaseDate: string;
-  // EUR.
+  // In the lot currency (LotCommon.currency), converted to EUR in the view (src/fx/convert.ts).
   purchasePricePerShare: number;
   marketValueAtPurchasePerShare: number;
   // Inert in Phase 1 (M6).

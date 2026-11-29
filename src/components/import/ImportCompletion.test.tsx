@@ -159,7 +159,7 @@ describe("additive budget entry (D19)", () => {
       checks: [],
     })} />);
     expect(screen.getAllByLabelText(/Complément au budget déjà dérivé/)).toHaveLength(1);
-    expect(screen.getByLabelText("Complément au budget déjà dérivé, G-1001:2023-05-15 (€)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Complément au budget déjà dérivé, G-1001:2023-05-15 (devise non vérifiée)")).toBeInTheDocument();
   });
 });
 

@@ -2,7 +2,8 @@ import type { ClientContext, Lot } from "../types/domain";
 import { defaultClientContext } from "./defaults";
 
 // « Cas type Tech »: one dossier that exercises every lot kind the engine handles.
-// Amounts are EUR except the USD lot, which is shown raw until the FX conversion lands (wave 4).
+// Amounts are EUR except the USD lot: its stored amounts stay in USD and enter the totals as EUR only through
+// the FX conversion (src/fx/convert.ts).
 export const DEMO_LOTS: readonly Lot[] = [
   {
     id: "demo-rsu-vested", label: "RSU 2022, acquis", holder: "client", currency: "EUR", kind: "RSU",

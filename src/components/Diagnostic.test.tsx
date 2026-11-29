@@ -1,12 +1,18 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 
 const NNBSP = "\u202F";
+const TODAY = "2026-11-29";
 
-// Figures of the « Cas type Tech » demo, hand-computed from src/data/demo.ts (EUR lots only):
+// Figures of the « Cas type Tech » demo, hand-computed from src/data/demo.ts. The EUR lots give
 //   acquired value 132 000 + 66 000 + 57 500 = 255 500 ; latent 36 000 + 12 000 + 7 500 = 55 500
-//   concentration acquired 255 500 / (255 500 + 900 000) = 22,1 % ; with unvested 343 500 / 1 243 500 = 27,6 %
+// The USD lot (300 sh, vest 70 USD on 2025-02-01, price 95 USD) joins the totals once converted:
+//   rates 0.96219 (2025-02-01) and 0.91266 (today) ; value 26 010.81 EUR ; latent 5 804.82 EUR.
+// Rendered figures are at 0 decimals (F1), so the assertions read the rendered strings:
+//   value 281 511 (intermediate 281 510.81), concentration 23,8 % (intermediate 0.2383),
+//   latent 61 305 (intermediate 61 304.82), concentration with unvested 29,1 % (intermediate 0.2911).
+// The 2-decimal values are intermediate, not rendered: they are never asserted as text here.
 // The label also names a table column (LotTable), so the figure is the match inside a <figure>.
 function figure(label: string): HTMLElement {
   const found = screen.getAllByText(label).map((el) => el.closest("figure")).find((el) => el !== null);
@@ -14,8 +20,21 @@ function figure(label: string): HTMLElement {
   return found;
 }
 
+// Frankfurter bodies: the vest day is published; today's request is answered by the last published day.
+function stubRates(today: { effective: string; rate: number } = { effective: TODAY, rate: 0.91266 }) {
+  const fetchStub = vi.fn(async (input: string | URL) => {
+    const date = new URL(String(input)).searchParams.get("date");
+    const body = date === "2025-02-01"
+      ? { date: "2025-02-01", base: "USD", quote: "EUR", rate: 0.96219 }
+      : { date: today.effective, base: "USD", quote: "EUR", rate: today.rate };
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fetchStub);
+  return fetchStub;
+}
+
 function loadDemo() {
-  render(<App />);
+  render(<App todayIso={TODAY} />);
   fireEvent.click(screen.getByRole("button", { name: "Charger le cas type" }));
 }
 
@@ -31,20 +50,64 @@ function fillRsu(overrides: Record<string, string>) {
 }
 
 describe("Diagnostic with the demo dossier", () => {
-  it("shows the real amounts of the demo, not placeholders", () => {
+  it("shows the converted totals of the demo once the USD rates resolve", async () => {
+    stubRates();
     loadDemo();
-    expect(figure("Valeur des lots acquis").textContent).toContain(`255${NNBSP}500`);
-    expect(figure("Concentration").textContent).toContain("22,1");
-    expect(figure("Plus-value latente").textContent).toContain(`55${NNBSP}500`);
-    expect(figure("Concentration").textContent).toContain("27,6");
+    await waitFor(() => expect(figure("Valeur des lots acquis").textContent).toContain(`281${NNBSP}511`));
+    expect(figure("Concentration").textContent).toContain("23,8");
+    expect(figure("Plus-value latente").textContent).toContain(`61${NNBSP}305`);
+    expect(figure("Concentration").textContent).toContain("29,1");
   });
 
-  it("states that the USD lot is excluded from totals until FX lands", () => {
+  it("converts the USD lot row to EUR and keeps its raw amount as the origin", async () => {
+    stubRates();
     loadDemo();
-    expect(screen.getByText(/conversion FX à venir/)).toBeInTheDocument();
-    // 300 sh x 95 USD, shown raw in the lot’s own currency.
     const row = screen.getByText("RSU US 2024, acquis").closest("tr") as HTMLElement;
+    await waitFor(() => expect(row.textContent).toContain(`26${NNBSP}011${NNBSP}€`));
+    expect(row.textContent).toContain(`5${NNBSP}805${NNBSP}€`);
+    // The origin keeps the raw amount with the rate and its date, for each of the two figures (ANTI_PATTERNS #14).
+    expect(row.textContent).toContain(`28${NNBSP}500${NNBSP}USD au taux BCE du 29/11/2026 (0,91266)`);
+    expect(row.textContent).toContain(`base d’acquisition par action : 70${NNBSP}USD au taux BCE du 01/02/2025 (0,96219)`);
+  });
+
+  it("names the rate dates in the legend: the last published rate for a provisional today", async () => {
+    stubRates({ effective: "2026-11-27", rate: 0.91266 });
+    loadDemo();
+    const legend = (): HTMLElement => screen.getByText(/via frankfurter\.dev/);
+    await waitFor(() => expect(legend().textContent).toContain("dernier taux publié du 27/11/2026"));
+    expect(legend().textContent).toContain("taux BCE du 01/02/2025");
+    expect(screen.getByText(/seuls la paire de devises et la date de valorisation/)).toBeInTheDocument();
+    expect(figure("Valeur des lots acquis").textContent).toContain(`281${NNBSP}511`);
+  });
+
+  it("shows the USD lot as pending, never as an unavailable rate, while the rate is in flight", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    loadDemo();
+    const row = screen.getByText("RSU US 2024, acquis").closest("tr") as HTMLElement;
+    expect(row.textContent).toContain("conversion en attente");
     expect(row.textContent).toContain(`28${NNBSP}500${NNBSP}USD`);
+    expect(row.textContent).not.toContain("taux indisponible");
+    expect(screen.getByText(/1 lot\(s\) en devise étrangère \(USD\) : 0 converti\(s\) en EUR,\s*1 en attente de conversion/)).toBeInTheDocument();
+    // n3: the form's count of unverified lots names the pending one.
+    expect(screen.getByText(/1 lot\(s\) non converti\(s\) \(1 en attente, 0 exclus\)/)).toBeInTheDocument();
+    // The figures leave the pending lot out instead of counting it as 0 (D4).
+    expect(figure("Valeur des lots acquis").textContent).toContain(`255${NNBSP}500`);
+  });
+
+  it("excludes the USD lot with its reason when the rate cannot be fetched", async () => {
+    loadDemo();
+    const row = screen.getByText("RSU US 2024, acquis").closest("tr") as HTMLElement;
+    await waitFor(() => expect(row.textContent).toContain("exclu : taux indisponible"));
+    expect(screen.getByText(/1 exclu\(s\) des totaux/)).toBeInTheDocument();
+    // n3: the form's count of unverified lots names the excluded one.
+    expect(screen.getByText(/1 lot\(s\) non converti\(s\) \(0 en attente, 1 exclus\)/)).toBeInTheDocument();
+    // The exclusion is counted nowhere: 255 500 is the EUR-only figure, and the concentration is 22,1 %, not a
+    // figure that counted the USD lot as 0 (fail-closed, MJ4).
+    expect(figure("Valeur des lots acquis").textContent).toContain(`255${NNBSP}500`);
+    expect(figure("Concentration").textContent).toContain("22,1");
+    expect(figure("Concentration").textContent).toContain("1 lot(s) non converti(s) non comptés");
+    // The O2 notice names the request even when the rate failed (MJ2).
+    expect(screen.getByText(/seuls la paire de devises et la date de valorisation/)).toBeInTheDocument();
   });
 
   it("removes a lot after an inline confirmation", () => {
@@ -153,5 +216,15 @@ describe("Diagnostic with the demo dossier", () => {
     expect(
       screen.getByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").includes("Dossier chargé, 5 lots")),
     ).toBeInTheDocument();
+  });
+
+  it("warns that the rates are not kept when the local cache refuses to persist them (n4)", async () => {
+    stubRates();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    loadDemo();
+    await waitFor(() => expect(screen.getByText(/Cache local indisponible/)).toBeInTheDocument());
+    setItem.mockRestore();
   });
 });

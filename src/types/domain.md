@@ -8,5 +8,5 @@ Domain types for lots, client context and realized gains. Holds no logic.
 - `RealizedGains` is one entry per past sale year (Q3, design-etrade-import §5.9). `ClientContext.realizedGains` is an array; the qualified part counts in its own year only (H15). `capitalGains` is display context only (B3).
 - `ClientContext.capitalGainsOptionByYear` is sparse (B4): an absent year uses the rules default (PFU). It applies to the PFU-eligible part only.
 - Fields marked inert are carried for later phases (M6, M8, M9, D10); the engine ignores them in Phase 1.
-- Amounts are EUR and rates are fractions (design §0 conventions).
+- Rates are fractions (design §0 conventions). Lot amounts are stored in the lot's `currency`; the views that feed the engine are EUR, converted at the rate of each date (D11, `src/fx/convert.ts`). `vestPricePerShare` / `purchasePricePerShare` are in the lot currency too.
 - `ClientContext.otherInvestableAssets` (EUR) feeds the concentration view; `expectedStockGrowthPct` feeds the unvested projection. Neither affects the Phase 1 tax engine.

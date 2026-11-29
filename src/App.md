@@ -11,7 +11,7 @@ Layout, top to bottom:
 - Tab bar (`nav`, `aria-label="Modules"`): four buttons. Active tab: `after:right-0`, `aria-current="page"`.
   Inactive: `after:right-full`, `hover:after:right-0`.
 - Content grid: 12 columns, `gap-x-14 gap-y-11`, `py-11`.
-  - Diagnostic: `<Diagnostic portfolio={portfolio} />` (see `components/Diagnostic.md`).
+  - Diagnostic: `<Diagnostic portfolio={portfolio} fx={fx} />` (see `components/Diagnostic.md`). `fx` is the FX store, created once at mount (`createFxStore`, `todayIso` fixed then, or the `todayIso` prop for tests). `useFxRates` resolves the dossier's `requiredPairs` (one GET per missing pair, through the store). The Import tab does not receive `fx` (no FX in the preview).
   - Other tabs: title = tab name (h2), one italic line « Module X — Phase suivante ».
 
 The other three tabs (Runway, Comparateur, Scénarios) are placeholders until their waves. The state is not persisted (wave 4).

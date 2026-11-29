@@ -2,14 +2,17 @@ import { useState } from "react";
 import { RULES } from "../data/defaults";
 import {
   concentrationRatio,
-  eurLots,
   isAcquired,
   isConcentrationAlert,
   latentGain,
   marketValue,
 } from "../engine/portfolio";
+import { type ReportedLot, toReportedLot } from "../fx/convert";
+import { type FxStore, lookupFxRate } from "../fx/store";
+import type { FxRate } from "../fx/types";
+import { useFxSnapshot } from "../hooks/useFxRates";
 import type { Portfolio } from "../hooks/usePortfolio";
-import { formatAmount, formatPercent } from "../util/format";
+import { formatAmount, formatDate, formatPercent } from "../util/format";
 import Amount from "./Amount";
 import Callout from "./Callout";
 import ContextForm from "./ContextForm";
@@ -23,12 +26,58 @@ const ACTION = "cursor-pointer border-b border-ink pb-px font-sans text-label fo
 
 type Editing = { mode: "add" } | { mode: "edit"; id: string } | null;
 
-export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
+const DAY_NAMES = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+// What a rate means for the reader: the published day, a day that is not quoted, or a projection (FX §4.4).
+function rateSentence(rate: FxRate, todayIso: string): string {
+  const effective = formatDate(rate.effectiveDate);
+  if (rate.provisional) {
+    if (rate.requestedDate === todayIso) return `taux du jour non encore publié ; dernier taux publié du ${effective}`;
+    return `dernier taux publié du ${effective} ; le taux du ${formatDate(rate.requestedDate)} n’est pas confirmé (non encore observé, ou jour non coté)`;
+  }
+  if (rate.effectiveDate === rate.requestedDate) {
+    return rate.requestedDate === todayIso ? `taux du jour, publié le ${effective}` : `taux BCE du ${effective}`;
+  }
+  const weekday = DAY_NAMES[new Date(`${rate.requestedDate}T12:00:00Z`).getUTCDay()];
+  return `taux BCE du ${effective} (${weekday} ${formatDate(rate.requestedDate)}, jour non coté)`;
+}
+
+// The caption of a current price: the rate of today, or the last published one when today is not yet published.
+function todayCaption(rate: FxRate | undefined): string {
+  if (rate === undefined) return "";
+  if (rate.provisional) return `au dernier taux publié du ${formatDate(rate.effectiveDate)} (taux du jour non encore publié)`;
+  return `au taux BCE du ${formatDate(rate.effectiveDate)}`;
+}
+
+// One rate per (currency, requested date), in the order the lots used them.
+function ratesOf(views: readonly ReportedLot[]): FxRate[] {
+  const seen = new Map<string, FxRate>();
+  for (const view of views) {
+    for (const rate of view.original?.fx ?? []) seen.set(`${rate.currency}|${rate.requestedDate}`, rate);
+  }
+  return [...seen.values()];
+}
+
+// RULE-DEVIATION: R4 - Diagnostic is ~225 lines (figures, legends and exclusion sentence kept together) - src/components/Diagnostic.tsx:61
+export default function Diagnostic({ portfolio, fx }: { portfolio: Portfolio; fx: FxStore }) {
   const { lots, clientContext, addLot, updateLot, removeLot, setClientContext, resetDemo } = portfolio;
   const [editing, setEditing] = useState<Editing>(null);
   const [confirmingDemo, setConfirmingDemo] = useState(false);
+  // Re-renders the figures when a rate resolves (the store notifies); the flags feed the cache notice.
+  const snapshot = useFxSnapshot(fx);
 
-  const reported = eurLots(lots);
+  const views = lots.map((lot) => toReportedLot(lot, (currency, date) => lookupFxRate(fx, currency, date), fx.todayIso));
+  const reportedById = new Map(lots.map((lot, index): [string, ReportedLot] => [lot.id, views[index]]));
+  // Totals are the converted EUR views only: a pending or excluded lot never counts as 0 (D4).
+  const reported = views.flatMap((view) => (view.lot !== null ? [view.lot] : []));
+  const countOf = (status: ReportedLot["status"]) => views.filter((view) => view.status === status).length;
+  const convertedForeign = views.filter((view) => view.original !== null).length;
+  const notConverted = lots.length - reported.length;
+  const rates = ratesOf(views);
+  const todayRate = rates.find((rate) => rate.requestedDate === fx.todayIso);
+  const importedForeign = lots.some((lot) => lot.currency !== "EUR" && portfolio.importedIds.has(lot.id));
+  const reasons = [...new Set(views.flatMap((view) => (view.status === "excluded" && view.reason ? [view.reason] : [])))];
+
   const foreign = lots.filter((lot) => lot.currency !== "EUR");
   const foreignCodes = [...new Set(foreign.map((lot) => lot.currency))].join(", ");
   const acquired = reported.filter(isAcquired);
@@ -36,6 +85,11 @@ export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
   const ratios = concentrationRatio(reported, clientContext.otherInvestableAssets);
   const gain = latentGain(reported);
   const editedLot = editing?.mode === "edit" ? lots.find((lot) => lot.id === editing.id) : undefined;
+  // The base line names the gap whenever a foreign lot exists: captions must not read as all-EUR (mn1).
+  const baseNote = foreign.length > 0
+    ? ` Base : lots convertis en EUR seuls${notConverted > 0 ? `, ${notConverted} lot(s) non converti(s) non comptés` : ""}.`
+    : "";
+  const otherLots = views.flatMap((view, index) => (view.lot !== null && lots[index].id !== editedLot?.id ? [view.lot] : []));
   // An edit whose lot vanished closes the form instead of turning into an add.
   const formOpen = editing !== null && (editing.mode === "add" || editedLot !== undefined);
 
@@ -81,7 +135,13 @@ export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
                 label="Valeur des lots acquis"
                 value={formatAmount(vestedValue)}
                 unit="€"
-                caption="Cours de référence saisi, lots en EUR, RSU acquis et ESPP."
+                caption={[
+                  convertedForeign > 0
+                    ? `Cours de référence saisi, lots convertis en EUR ${todayCaption(todayRate)}, RSU acquis et ESPP.`
+                    : "Cours de référence saisi, lots en EUR, RSU acquis et ESPP.",
+                  baseNote,
+                  importedForeign ? " Le cours des lots importés n’est pas daté : il est converti au taux du jour." : "",
+                ].join("")}
               />
             </div>
             <div className="border-l border-hair pl-7 pr-7">
@@ -94,6 +154,12 @@ export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
                     Lots acquis, rapportés à ces lots et au patrimoine hors titres de{" "}
                     <Amount value={clientContext.otherInvestableAssets} unit="€" />. Avec les non acquis :{" "}
                     {ratios.all === null ? "—" : <Amount value={ratios.all * 100} fractionDigits={1} unit="%" />}.
+                    {foreign.length > 0 && (
+                      <>
+                        {" "}Base : lots convertis en EUR seuls
+                        {notConverted > 0 && `, ${notConverted} lot(s) non converti(s) non comptés`}.
+                      </>
+                    )}
                   </>
                 }
               />
@@ -103,17 +169,33 @@ export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
                 label="Plus-value latente"
                 value={formatAmount(gain)}
                 unit="€"
-                caption="Cours de référence moins base d’acquisition, lots en EUR. Pour les lots non acquis, la base est hypothétique : le cours de référence."
+                caption={`Cours de référence moins base d’acquisition, ${convertedForeign > 0 ? `lots convertis en EUR ${todayCaption(todayRate)}` : "lots en EUR"}. Pour les lots non acquis, la base est hypothétique : le cours de référence.${baseNote}`}
               />
             </div>
           </>
         )}
         {foreign.length > 0 && (
-          <p className="col-span-3 mt-4 mb-0 font-serif text-note italic text-ink-muted">
-            {foreign.length === 1 ? "Un lot" : <><Amount value={foreign.length} /> lots</>} en devise étrangère
-            ({foreignCodes}) {foreign.length === 1 ? "affiché brut" : "affichés bruts"},{" "}
-            {foreign.length === 1 ? "exclu" : "exclus"} des totaux{"\u00A0"}: conversion FX à venir (D11).
-          </p>
+          <>
+            <p className="col-span-3 mt-4 mb-0 font-serif text-note italic text-ink-muted">
+              {foreign.length} lot(s) en devise étrangère ({foreignCodes}) : {convertedForeign} converti(s) en EUR,{" "}
+              {countOf("pending")} en attente de conversion, {countOf("excluded")} exclu(s) des totaux
+              {reasons.length > 0 && ` (${reasons.join(" ; ")})`}.
+            </p>
+            {rates.length > 0 && (
+              <p className="col-span-3 mt-1 mb-0 font-serif text-note italic text-ink-muted">
+                Taux {[...new Set(rates.map((rate) => rate.currency))].join(", ")} → EUR : {rates.map((rate) => rateSentence(rate, fx.todayIso)).join(" ; ")}, via frankfurter.dev.
+              </p>
+            )}
+            <p className="col-span-3 mt-1 mb-0 font-serif text-note italic text-ink-muted">
+                Requête GET vers frankfurter.dev : seuls la paire de devises et la date de valorisation sont envoyés
+                (date d’acquisition du lot, ou date du jour pour le cours de référence).
+            </p>
+            {!snapshot.persisted && (
+              <p className="col-span-3 mt-1 mb-0 font-serif text-note italic text-ink-muted">
+                Cache local indisponible : les taux ne sont pas conservés après rechargement.
+              </p>
+            )}
+          </>
         )}
       </section>
 
@@ -146,6 +228,7 @@ export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
           <div className="mt-4">
             <LotTable
               lots={lots}
+              reported={reportedById}
               importedIds={portfolio.importedIds}
               onEdit={(id) => {
                 if (!portfolio.importedIds.has(id)) setEditing({ mode: "edit", id });
@@ -166,8 +249,9 @@ export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
             <LotForm
               key={editing.mode === "edit" ? editing.id : "new"}
               initial={editedLot}
-              otherLots={lots.filter((lot) => lot.id !== editedLot?.id)}
+              otherLots={otherLots}
               context={clientContext}
+              fx={fx}
               onSave={(lot) => {
                 if (editing.mode === "edit") updateLot(lot);
                 else addLot(lot);
@@ -184,7 +268,13 @@ export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
         <p className="mt-2 mb-6 font-serif text-note italic text-ink-muted">
           Règles fiscales {String(RULES.taxYear)} ; rendements par défaut : fichier de règles.
         </p>
-        <ContextForm key={JSON.stringify(clientContext)} lots={lots} context={clientContext} onSave={setClientContext} />
+        <ContextForm
+          key={JSON.stringify(clientContext)}
+          lots={reported}
+          unverified={{ pending: countOf("pending"), excluded: countOf("excluded") }}
+          context={clientContext}
+          onSave={setClientContext}
+        />
       </section>
 
       <section className="col-span-7">

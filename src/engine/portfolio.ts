@@ -8,11 +8,6 @@ export function isConcentrationAlert(ratio: number | null, rules: TaxRules): boo
   return ratio !== null && ratio > rules.pedagogy.concentrationAlertRatio;
 }
 
-// Only the lots reported in euros enter the totals; a USD lot waits for the FX conversion (D11, wave 4).
-export function eurLots(lots: readonly Lot[]): Lot[] {
-  return lots.filter((lot) => lot.currency === "EUR");
-}
-
 // ESPP shares are acquired at purchase; RSU shares count as acquired once vested.
 export function isAcquired(lot: Lot): boolean {
   return lot.kind === "ESPP" || lot.status === "vested";

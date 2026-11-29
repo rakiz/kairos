@@ -120,7 +120,7 @@ function BudgetAddends({ assembled, manual, onChange }: Omit<LotBlockingFieldsPr
     <>
       {lots.map((gap) => (
         <div key={gap.subject} className="mt-4">
-          <NumberEntry label={`Complément au budget déjà dérivé, ${gap.subject} (€)`} value={manual.budgetConsumedByLot?.[gap.subject]}
+          <NumberEntry label={`Complément au budget déjà dérivé, ${gap.subject} (devise non vérifiée)`} value={manual.budgetConsumedByLot?.[gap.subject]}
             onChange={(value) => onChange({ budgetConsumedByLot: withEntry(manual.budgetConsumedByLot, gap.subject, value) })} />
           <p className={NOTE}>S'ajoute au budget dérivé des ventes pricées ; réservé à la part non pricée de ce lot.</p>
         </div>

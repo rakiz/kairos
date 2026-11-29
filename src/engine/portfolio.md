@@ -3,7 +3,7 @@
 Pure functions over the client's lots, for the Diagnostic module. No React, no rules import: the
 caller passes the `TaxRules` it needs (`validationError`).
 
-- `eurLots(lots)`: only EUR lots enter reported totals. USD lots wait for the FX conversion (D11, wave 4).
+- Totals take the EUR views of the lots: the caller converts each lot first (`toReportedLot`, `fx/convert.ts`). No function here filters by currency.
 - `isAcquired(lot)`: ESPP shares count as acquired; RSU shares once `status === "vested"`.
 - `heldShares(lot)`: `shares - soldShares`.
 - `lotMarketValue(lot)`: held shares x `currentPricePerShare` (cours de référence).

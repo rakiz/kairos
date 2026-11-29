@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { EsppLot, Lot, RsuLot } from "../types/domain";
 import {
   concentrationRatio,
-  eurLots,
   heldShares,
   isConcentrationAlert,
   latentGain,
@@ -45,11 +44,6 @@ describe("portfolio", () => {
 
   it("returns null ratios when there is no investable wealth at all", () => {
     expect(concentrationRatio([], 0)).toEqual({ vested: null, all: null });
-  });
-
-  it("keeps only EUR lots in the reported totals", () => {
-    const usd = rsu({ id: "usd", currency: "USD" });
-    expect(eurLots([...LOTS, usd]).map((lot) => lot.id)).toEqual(["a", "b", "c"]);
   });
 
   it("reads the concentration alert threshold from the rules, not from code", () => {
