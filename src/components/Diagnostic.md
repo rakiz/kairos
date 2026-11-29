@@ -11,7 +11,7 @@ Order, top to bottom (UX_PRINCIPLES §2):
 3. A line when non-EUR lots exist: the count (`Amount`) and the currency codes are listed from the lots; they are shown raw and excluded from totals (conversion FX à venir, D11).
 4. Callout « Repère de sensibilisation » when the acquired-lot concentration is above
    `pedagogy.concentrationAlertRatio` from the rules file (0.5). Level 2 states the mechanism, no figure.
-5. Lot list: table (`LotTable`), « Ajouter un lot », and `LotForm` inline in add or edit mode.
+5. Lot list: table (`LotTable`), « Ajouter un lot », and `LotForm` inline in add or edit mode. Imported lots (`portfolio.importedIds`, B5) are read-only: `onEdit` ignores their id, so no edit form opens for them; their deletion stays allowed.
 6. Client context: `ContextForm`.
 7. The pedagogical Callout on the annual cap, text only, no figure (D15b wiring comes later).
 

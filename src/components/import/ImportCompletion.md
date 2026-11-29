@@ -1,0 +1,12 @@
+# ImportCompletion.tsx
+
+Container of the completion and commit (§7.4 items 7-8). Holds the manual inputs, the optional lot fields, the check
+acknowledgements and the saved context. Each render assembles the import (`assembleEtradeImport`, the RULES of the
+app) and derives the gate (`canCommit` and the acknowledgements). On commit: `commitPayload` builds the lots, sales and
+realized gains; the context is the saved one (or the current dossier), its realized gains merged by year
+(`mergeRealizedGains`) and its payroll-ESPP flag set when derived; `commitImport` lands it in the store; `report` shows the
+counts; `reset` clears the import session. No client value is logged or displayed in the summary.
+
+attempt 9.5: the summary reports the skipped lot ids (`skippedLotIds`) returned by the store; the sales of skipped lots are not landed.
+
+attempt 9.6: acknowledgements are keyed on name + expected + actual (a re-run with new numbers re-asks); a re-run with a new grant closes the gate.

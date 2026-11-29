@@ -155,6 +155,7 @@ describe("mapEtradeWorkbooks: default scenario", () => {
     expect(tranche(result, "2024-05-15").sellableFromDate).toMatchObject({ value: "2025-05-15", source: "Blocked!First Sellable Date" });
     expect(tranche(result, "2024-05-15").vestPricePerShare).toMatchObject({ value: null, proposal: 40, status: "manual-required" });
     expect(tranche(result, "2022-05-15").currentPricePerShare).toMatchObject({ value: 40, status: "derived" });
+    expect(result.accountPricePerShare).toMatchObject({ value: 40, status: "derived" });
     expect(tranche(result, "2022-05-15").isQualified).toMatchObject({ value: null, status: "manual-required" });
     expect(tranche(result, "2022-05-15").grantDate).toMatchObject({ value: "2021-03-15", status: "imported" });
   });
@@ -267,6 +268,21 @@ describe("mapEtradeWorkbooks: header rows and views (§7.3)", () => {
 
   it("refuses an invalid horizon date", async () => {
     await expect(mapWith({}, "2024-02-30")).rejects.toThrow("horizonDate");
+  });
+});
+
+describe("mapEtradeWorkbooks: priced pre-horizon sale lines (§5.8, slice-3)", () => {
+  it("exposes the priced pre-horizon lines of a lot in sale order and keeps the unpriced residual out", async () => {
+    const event: LayoutRow = { "Record Type": "Event", "Grant Number": "G-1001", "Event Type": "Shares sold", Date: "03/10/2023", "Qty. or Amount": 100 };
+    const result = await mapWith({ benefit: [benefitEsppSheet([]), benefitRestrictedSheet([...RS_ROWS, event])] });
+    expect(result.preHorizonSales.map((sale) => [sale.lotKey, sale.saleDate, sale.shares])).toEqual([
+      ["G-1001:2022-05-15", "2022-11-02", 50],
+      ["G-1001:2022-05-15", "2022-11-02", 30],
+    ]);
+    expect(result.preHorizonSales[0].salePricePerShare).toMatchObject({ value: 35, status: "imported" });
+    expect(result.residuals).toContainEqual({ kind: "derived-residual", grantNumber: "G-1001", saleDate: "2023-03-10", quantity: 100 });
+    expect(tranche(result, "2022-05-15").soldBeforeHorizon).toBe(80);
+    expect(tranche(result, "2023-05-15").soldBeforeHorizon).toBe(100);
   });
 });
 

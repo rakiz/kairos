@@ -60,3 +60,4 @@ is fabricated: one grant of three tranches, a holding of 80 unvested shares, one
 
 Not covered here: the time-format cell (the reader keeps it numeric; the fixture helper exists, the mapper
 does not read a time column), the D19 fields and the lot assembly of §7.2 (not in the contract yet).
+- slice-3 (attempt 9.2): `priced pre-horizon sale lines` case: two priced lines on one lot in sale order, one unpriced residual excluded.

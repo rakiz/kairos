@@ -12,6 +12,12 @@ describe("App", () => {
     },
   );
 
+  it("mounts the import view on the Import tab", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(screen.getByText("Les fichiers restent dans votre navigateur. Aucune donnée n'est envoyée.")).toBeInTheDocument();
+  });
+
   it("shows the empty dossier with the demo action by default", () => {
     render(<App />);
     expect(screen.getByText(/Aucun lot saisi/)).toBeInTheDocument();

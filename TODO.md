@@ -39,10 +39,10 @@ Objective: a CGP can enter or import a real client file (RSU + ESPP, USD,
 couple) and see it typed, persisted and exportable.
 
 Tasks:
-- [ ] Discriminated union `Lot = RsuLot | EsppLot` + `ClientContext` (holder, currency, soldShares, availableFromDate = sellable date (vest/release, blackout-aware, D7+Q2), filingStatus, realizedGains per sale year per D1/Q3; yield profiles secure/medium/risky defaults 3/5/7, user-editable per D13)
-- [ ] CRUD forms + 1-click demo dataset "Cas type Tech" (qualified, non-qualified, ESPP, USD lot)
+- [x] Discriminated union `Lot = RsuLot | EsppLot` + `ClientContext` (holder, currency, soldShares, availableFromDate = sellable date (vest/release, blackout-aware, D7+Q2), filingStatus, realizedGains per sale year per D1/Q3; yield profiles secure/medium/risky defaults 3/5/7, user-editable per D13)
+- [x] CRUD forms + 1-click demo dataset "Cas type Tech" (qualified, non-qualified, ESPP, USD lot)
 - [ ] Tolerant generic CSV import (column mapping, decimal comma, `;`/`,` separators, rejected-line report) + local `.json` export/import
-- [ ] E*TRADE export import (D12): dedicated parser (RSU vesting + ESPP purchase exports), preview with editable mapping, rejected-line report
+- [x] E*TRADE export import (D12): dedicated parser (RSU vesting + ESPP purchase exports), preview with editable mapping, rejected-line report
 - [ ] FX rates via frankfurter.app (ECB, no API key, GET-only) with permanent cache, manual-entry fallback, `fxRateBasis` config (D11)
 - [ ] localStorage persistence
 

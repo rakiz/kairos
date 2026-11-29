@@ -7,10 +7,18 @@ import { parseDecimal, quote } from "../util/format";
 import { errorLine, explainEngineError } from "../util/engineMessages";
 import Amount from "./Amount";
 
+type Regime = "PFU" | "BAREME";
+
 interface ContextFormProps {
   lots: readonly Lot[];
   context: ClientContext;
   onSave: (context: ClientContext) => void;
+  // Years that get a capital-gains regime field (the import's past-sale years and horizon year). Empty = no field.
+  regimeYears?: readonly number[];
+  // The import derives esppExcludedFromGrossIncome from the lots: the form does not ask for it.
+  hideEsppFlag?: boolean;
+  // The import's derived flag (assembled lots): it replaces the form's own flag in the saved context (attempt 9.7).
+  esppExcludedFromGrossIncome?: boolean;
 }
 
 // Ratios (0.04) are typed and shown as percents (4); the conversion happens only at the edges of this form.
@@ -26,6 +34,8 @@ interface FormState {
   mediumPct: string;
   riskyPct: string;
   esppExcludedFromGrossIncome: boolean;
+  // Capital-gains regime per year (ClientContext.capitalGainsOptionByYear); a year with no entry shows PFU.
+  regimes: Record<number, Regime>;
 }
 
 interface FieldError {
@@ -49,6 +59,7 @@ function formFrom(context: ClientContext): FormState {
     mediumPct: toPercentText(context.yields.mediumPct),
     riskyPct: toPercentText(context.yields.riskyPct),
     esppExcludedFromGrossIncome: context.esppExcludedFromGrossIncome,
+    regimes: { ...context.capitalGainsOptionByYear },
   };
 }
 
@@ -72,7 +83,7 @@ function read(text: string, field: string, name: string): number | FieldError {
   return value === null ? { field, text: `valeur attendue en nombre pour ${quote(name)}.` } : value;
 }
 
-export default function ContextForm({ lots, context, onSave }: ContextFormProps) {
+export default function ContextForm({ lots, context, onSave, regimeYears = [], hideEsppFlag = false, esppExcludedFromGrossIncome }: ContextFormProps) {
   const [form, setForm] = useState<FormState>(() => formFrom(context));
   const [error, setError] = useState<FieldError | null>(null);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -109,8 +120,11 @@ export default function ContextForm({ lots, context, onSave }: ContextFormProps)
         mediumPct: n("mediumPct") / 100,
         riskyPct: n("riskyPct") / 100,
       },
-      esppExcludedFromGrossIncome: form.esppExcludedFromGrossIncome,
+      esppExcludedFromGrossIncome: esppExcludedFromGrossIncome ?? form.esppExcludedFromGrossIncome,
     };
+    const regimes: Record<number, Regime> = { ...context.capitalGainsOptionByYear };
+    for (const year of regimeYears) regimes[year] = form.regimes[year] ?? "PFU";
+    candidate.capitalGainsOptionByYear = regimes;
     const engineError = validationError(lots, candidate, RULES);
     if (engineError !== null) {
       setError(explainEngineError(engineError));
@@ -156,6 +170,7 @@ export default function ContextForm({ lots, context, onSave }: ContextFormProps)
         <input className={INPUT} inputMode="decimal" value={form.expectedStockGrowthPct}
           onChange={(event) => set("expectedStockGrowthPct", event.target.value)} />
       </Field>
+      {!hideEsppFlag && (
       <div>
         <label className="flex items-end gap-3 pb-2 font-serif text-note text-ink">
           <input type="checkbox" className="h-4 w-4 accent-ink" checked={form.esppExcludedFromGrossIncome}
@@ -168,6 +183,16 @@ export default function ContextForm({ lots, context, onSave }: ContextFormProps)
           </p>
         )}
       </div>
+      )}
+      {regimeYears.map((year) => (
+        <Field key={year} label={`Régime des plus-values ${year}`} hint="PFU : prélèvement forfaitaire unique ; barème : option pour le barème.">
+          <select className={INPUT} value={form.regimes[year] ?? "PFU"}
+            onChange={(event) => set("regimes", { ...form.regimes, [year]: event.target.value as Regime })}>
+            <option value="PFU">PFU</option>
+            <option value="BAREME">Barème</option>
+          </select>
+        </Field>
+      ))}
       <Field label="Rendement sécurisé (%/an)" error={fieldError("securePct")}>
         <input className={INPUT} inputMode="decimal" value={form.securePct}
           onChange={(event) => set("securePct", event.target.value)} />

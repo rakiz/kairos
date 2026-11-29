@@ -1,6 +1,6 @@
 # E*TRADE import — design (D12), rev 3
 
-Status: slices 1–2 implemented (reader `src/io/xlsx.ts`, mappers `src/io/etrade.ts`, with tests); §7.4 preview and commit UI pending · Date: 2026-11-28 · Scope: `src/io/xlsx.ts`, `src/io/etrade.ts`, import UI, tests
+Status: slices 1–3 implemented (reader `src/io/xlsx.ts`, mapper `src/io/etrade.ts`, assembly `src/io/assemble.ts`, import view and commit UI, with tests); §9 visual QA of the import view pending · Date: 2026-11-28 · Scope: `src/io/xlsx.ts`, `src/io/etrade.ts`, import UI, tests
 Contract: SPEC.md D12, D16, D7, D10, D11; types `src/types/domain.ts`; validation `src/engine/validate.ts`.
 Data rule: `samples/etrade/` is git-ignored. This document cites column names, sheet names, record types, formats and join rules. Example values are fabricated. No client row, grant or amount is copied.
 
@@ -42,6 +42,9 @@ Rev 3 change log (round-2 review, one line per finding):
 - slice-1 addendum (rev 3 kept, implementation review of attempt 7.1): §6 date serials — the time-only built-in ids 18–21 and 45–47 are not date formats, so a time cell stays numeric; the built-in date id list is adjusted, no rule is renumbered.
 - slice-1 addendum (rev 3 kept, implementation review of attempt 7.1): §7.3 — the header row is located by scanning for the first row whose cells match the expected header set of the (sheet, record type); the first match wins, no match rejects the view naming the sheet.
 - slice-1 addendum (rev 3 kept, reader fail-closed decisions, attempt 8.2): the reader refuses a zip64 archive and an encrypted member (`unsupported-zip`), a column beyond 16 383 (`malformed-xml`) and an empty `<v>` on a shared-string cell (`malformed-xml`); a serial below 1 (1900 epoch) or below 0 (1904 epoch) is `null`; the phonetic runs (`<rPh>`) are skipped. Recorded in `src/io/xlsx.md`.
+- slice-3 addendum (attempt 9.6): §7.4.7c capitalGains is blocking on every past-sale year; the mapper's `accountPricePerShare` (§7.1, §5.3) feeds the assembler; file recognition is decided per file (benefit view = ESPP + Restricted Stock sheets; the collapsed variants are dropped as subset-of-expanded; the collapsed G&L is kept as cross-check, never read).
+- slice-3 addendum (attempt 9.5): §7.4.7c incomplete years collect manual qualifiedGain + capitalGains — the domain requires both finite (validate), the importer cannot compute them without a sale price.
+- slice-3 addendum: EtradeImportResult carries preHorizonSales — the priced pre-horizon sale lines in sale order — so §5.8's performanceBudgetConsumed derivation is implementable (§7.2); unpriced residuals stay in residuals[].
 - slice-2 addendum (attempt 8.3, narrowed in 8.4): `Discount Percent` (§3, BenefitHistory ESPP paragraph) is informative-only and has no slot in the §7.1 result types, so no mapped field carries a percentage. The §9 percent shape (`15%`) is NOT exercised: `parseNumber` rejects it and no test carries it. The §9 parsing bullet is narrowed to the reachable shapes: `$`-prefixed text with a thousands separator, and `--` placeholders.
 
 ## 1. Goal
@@ -252,8 +255,10 @@ export interface ParsedRsuLot { grantNumber: string; vestDate: string; shares: n
 export interface ParsedEsppLot { purchaseDate: string; shares: number; soldBeforeHorizon: number; sellableFromDate: Tracked<string>; purchasePricePerShare: Tracked<number>; marketValueAtPurchasePerShare: Tracked<number>; offeringStartFmv: Tracked<number>; discountTaxedViaPayroll: Tracked<boolean>; }
 export interface EtradeImportResult {
   horizonStartYear: number;    // = year of horizonDate (W7)
+  accountPricePerShare: Tracked<number>;  // canonical account price (§5.3), attempt 9.6
   rsuLots: ParsedRsuLot[]; esppLots: ParsedEsppLot[];
   sales: { lotKey: string; saleDate: string; shares: number; salePricePerShare: Tracked<number>; }[];
+  preHorizonSales: { lotKey: string; saleDate: string; shares: number; salePricePerShare: Tracked<number>; }[];
   residuals: { kind: "derived-residual" | "unreconciled" | "manual-price"; grantNumber: string; saleDate: string; quantity: number; }[];
   realizedGains: { year: number; qualifiedGain: Tracked<number>; capitalGains: Tracked<number>; complete: boolean; }[];
   rejected: { view: string; sheet: string; rowNumber: number; reason: string }[];
@@ -294,9 +299,11 @@ ClientContext (`domain.ts`), the seven manual fields of the completion form: `fi
 7. Manual completion form. Blocking: the commit is refused until these are set:
    a. `isQualified` per grant (Q1);
    b. the unvested vest-price proposal, accepted or edited (W5);
-   c. `realizedGains` for each incomplete year (R2-B4): each past sale year is listed with its computed `qualifiedGain`, an explicit acknowledgement, and a user-entered `capitalGains`;
+   c. `realizedGains` for EVERY past-sale year (§7.4.7c, attempt 9.6): `capitalGains` is required for every year (blocking; the mapper marks it `manual-required`, §7.4 step 4). A complete year shows the computed `qualifiedGain` (read-only, derived). An incomplete year (R2-B4) collects its `qualifiedGain` by hand with an explicit acknowledgement (arbitration 9.5; the importer cannot compute it without a sale price). Both values are required, finite (validate.ts:87-92);
    d. the sale price of each post-horizon residual sale (§5.7);
-   e. the sellable date, where the precedence of §5.2 finds none.
+   e. the sellable date, where the precedence of §5.2 finds none;
+   f. the grant date, where the mapper finds none (an ISO date entered by the user);
+   g. `discountTaxedViaPayroll` of an ESPP lot, where the mapper only proposes it (Q6): accepted or edited, never assumed (W5).
    Optional (`manual-optional`, not blocking): `holder` per lot, `ageDate`, `plannedSaleYear`, the declared-absent D19 fields. The seven ClientContext fields are required before any simulation, not before commit.
 8. Commit enabled when every blocking field of item 7 is set and every failing check is acknowledged. USD lots commit with the flag visible (Q5, R2-B6).
 

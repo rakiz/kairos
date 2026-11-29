@@ -146,7 +146,10 @@ export default function Diagnostic({ portfolio }: { portfolio: Portfolio }) {
           <div className="mt-4">
             <LotTable
               lots={lots}
-              onEdit={(id) => setEditing({ mode: "edit", id })}
+              importedIds={portfolio.importedIds}
+              onEdit={(id) => {
+                if (!portfolio.importedIds.has(id)) setEditing({ mode: "edit", id });
+              }}
               onRemove={(id) => {
                 removeLot(id);
                 if (editing?.mode === "edit" && editing.id === id) setEditing(null);

@@ -26,7 +26,8 @@ and passes the parsed workbooks in; the reader (`xlsx.ts`) is the only producer.
   rejected); `soldShares` rounded; a lot whose rounded `soldShares` exceeds its rounded shares is rejected and reported, never clamped (§5.5); each rounding change is a conflict.
 - Realized gains (§5.9): one entry per year with a pre-horizon sale; `qualifiedGain` is the sum of
   (sale price − acquisition FMV) × shares; a year with an unpriced sale is incomplete with a null value,
-  never a zero. `capitalGains` is a manual slot.
+  never a zero. `capitalGains` is a manual slot (manual-required on every year, blocking).
+- attempt 9.6: `accountPricePerShare: Tracked<number>` (additive) carries the canonical account price (§5.3) for the assembler.
 
 Not implemented in this slice (the contract does not carry them, or a later slice owns them):
 
@@ -82,8 +83,9 @@ Interpretations and assumptions (each cites its design line):
   spelling without a valid date or quantity is rejected.
 - G&L Summary row (§5.6): the record name `Summary` is read from `Record Type`; its quantity is read
   from `Quantity`. Its gain is read from `Ordinary Income Recognized` (the check-only column, §3 G&L
-  paragraph), UNVERIFIED for the Summary row: the design names that column for the sale rows only. When
-  absent the gain control is skipped, not guessed.
+  paragraph). Verified by `etrade.integration.test.ts` on the sample (structure only): the column header is
+  present, the Summary quantity is populated, but the Summary gain cell is EMPTY, so the gain control is
+  skipped on the sample (§5.6), never guessed.
 - G&L summary-type rows (`Summary`, `Totals`, any record ending in `total`) are never sales, whatever their
   Plan Type (§2, record types).
 - Residual with no price and before the horizon: its year gets a realized entry marked incomplete
@@ -99,3 +101,5 @@ Interpretations and assumptions (each cites its design line):
   `within quantity` (sold ≤ quantity + 1e-6, W10); per-tranche `integer sum`, run only when every sale line of
   the tranche is integral; ESPP sell-to-cover; the grant tranche sums against the grant total; the event
   groups against the G&L groups; the ESPP FMV columns.
+- slice-3 (attempt 9.2): `preHorizonSales` = the priced pre-horizon lines (`salePricePerShare.value !== null`) per lot in sale order (stable by date); unpriced pre-horizon residuals are excluded and stay in `residuals[]`. `soldBeforeHorizon` is unchanged and still counts them.
+- slice-3 UI (attempt 9.3): the six header sets (`GL_HEADERS`, `ESPP_HEADERS`, `RS_HEADERS`, `BLOCKED_HEADERS`, `UNVESTED_HEADERS`, `BENEFIT_TYPE_HEADERS`) are exported for `recognise.ts`, and `holdingIdentities(input)` exposes the §5.4 snapshot identities for the snapshot selector. No mapping logic changed.

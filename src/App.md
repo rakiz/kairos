@@ -14,4 +14,5 @@ Layout, top to bottom:
   - Diagnostic: `<Diagnostic portfolio={portfolio} />` (see `components/Diagnostic.md`).
   - Other tabs: title = tab name (h2), one italic line « Module X — Phase suivante ».
 
-The other three tabs are placeholders until their waves. The state is not persisted (wave 4).
+The other three tabs (Runway, Comparateur, Scénarios) are placeholders until their waves. The state is not persisted (wave 4).
+attempt 9.5: tabs are Diagnostic, Import, Runway, Comparateur, Scénarios. Import mounts `EtradeImportView` with `ImportCompletion` as the completion slot, wired to the same `usePortfolio` as Diagnostic.

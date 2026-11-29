@@ -7,6 +7,8 @@ interface LotTableProps {
   lots: readonly Lot[];
   onEdit: (id: string) => void;
   onRemove: (id: string) => void;
+  // Ids of the lots that came from an import: read-only, deletion still allowed (B5).
+  importedIds?: ReadonlySet<string>;
 }
 
 const HEAD = "border-b border-hair pb-2 font-sans text-label font-semibold tracking-[0.12em] uppercase text-ink-muted";
@@ -25,7 +27,7 @@ function typeOf(lot: Lot): string {
   return lot.isQualified ? "RSU, qualifié" : "RSU, non qualifié";
 }
 
-export default function LotTable({ lots, onEdit, onRemove }: LotTableProps) {
+export default function LotTable({ lots, onEdit, onRemove, importedIds }: LotTableProps) {
   const [confirming, setConfirming] = useState<string | null>(null);
 
   return (
@@ -73,9 +75,13 @@ export default function LotTable({ lots, onEdit, onRemove }: LotTableProps) {
                   </span>
                 ) : (
                   <span className="flex justify-end gap-4">
-                    <button type="button" className={ACTION} onClick={() => onEdit(lot.id)}>
-                      Modifier
-                    </button>
+                    {importedIds?.has(lot.id) ? (
+                      <span className="font-serif text-note italic text-ink-muted">lot importé — lecture seule</span>
+                    ) : (
+                      <button type="button" className={ACTION} onClick={() => onEdit(lot.id)}>
+                        Modifier
+                      </button>
+                    )}
                     <button type="button" className={ACTION} onClick={() => setConfirming(lot.id)}>
                       Supprimer
                     </button>

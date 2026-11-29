@@ -59,9 +59,13 @@ export interface ParsedEsppLot {
 
 export interface EtradeImportResult {
   horizonStartYear: number;
+  // The canonical account price of the snapshot (§5.3), derived once; applies to ESPP and RSU lots alike.
+  accountPricePerShare: Tracked<number>;
   rsuLots: ParsedRsuLot[];
   esppLots: ParsedEsppLot[];
   sales: { lotKey: string; saleDate: string; shares: number; salePricePerShare: Tracked<number> }[];
+  // Priced pre-horizon sale lines (§5.8), chronological sale order. Unpriced residuals stay in residuals[].
+  preHorizonSales: { lotKey: string; saleDate: string; shares: number; salePricePerShare: Tracked<number> }[];
   residuals: { kind: "derived-residual" | "unreconciled" | "manual-price"; grantNumber: string; saleDate: string; quantity: number }[];
   realizedGains: { year: number; qualifiedGain: Tracked<number>; capitalGains: Tracked<number>; complete: boolean }[];
   rejected: { view: string; sheet: string; rowNumber: number; reason: string }[];
@@ -265,7 +269,7 @@ function openTable(ctx: Context, view: string, workbook: XlsxWorkbook, sheetName
 
 // ---------------------------------------------------------------- G&L (sales, price source for ESPP and RSU)
 
-const GL_HEADERS = [
+export const GL_HEADERS = [
   "record type", "plan type", "quantity", "date sold", "proceeds per share", "grant number", "vest date", "vest date fmv",
   "purchase date", "purchase price", "adjusted cost basis per share", "purchase date fair mkt. value",
 ];
@@ -396,8 +400,8 @@ function parseGlView(workbook: XlsxWorkbook | undefined, ctx: Context): GlView {
 
 // ---------------------------------------------------------------- BenefitHistory (ESPP purchases, RSU grants and tranches, events)
 
-const ESPP_HEADERS = ["record type", "purchase date", "purchase price", "purchased qty.", "purchase date fmv"];
-const RS_HEADERS = ["record type", "grant number", "grant date", "vest date", "granted qty."];
+export const ESPP_HEADERS = ["record type", "purchase date", "purchase price", "purchased qty.", "purchase date fmv"];
+export const RS_HEADERS = ["record type", "grant number", "grant date", "vest date", "granted qty."];
 
 interface Purchase {
   purchaseDate: string;
@@ -577,9 +581,9 @@ function keepFirst<T extends { rowNumber: number }>(items: T[], keyOf: (item: T)
 
 // ---------------------------------------------------------------- holdings (Blocked, Unvested) and the cross-check
 
-const BLOCKED_HEADERS = ["record type", "grant number", "vest date", "release date", "first sellable date", "transferable date", "blocked qty.", "est. market value"];
-const UNVESTED_HEADERS = ["record type", "grant number", "vest date", "unvested qty.", "est. market value", "market value at release"];
-const BENEFIT_TYPE_HEADERS = ["record type", "grant number", "granted qty."];
+export const BLOCKED_HEADERS = ["record type", "grant number", "vest date", "release date", "first sellable date", "transferable date", "blocked qty.", "est. market value"];
+export const UNVESTED_HEADERS = ["record type", "grant number", "vest date", "unvested qty.", "est. market value", "market value at release"];
+export const BENEFIT_TYPE_HEADERS = ["record type", "grant number", "granted qty."];
 
 interface BlockedRow {
   grant: string;
@@ -710,6 +714,14 @@ function parseBenefitTypeGrants(workbook: XlsxWorkbook | undefined, ctx: Context
 // ---------------------------------------------------------------- snapshot and price (§5.3, §5.4)
 
 // The holdings content only: grants with unvested shares. The price is an attribute, not part of it (R2-B1).
+// Snapshot identities of the holding views present in the input (§5.4), in the order holdingStatus, byStatus.
+export function holdingIdentities(input: Pick<EtradeInput, "holdingStatus" | "byStatus" | "columnOverrides">): string[] {
+  const ctx: Context = { rejected: [], conflicts: [], checks: [], overrides: input.columnOverrides };
+  return [parseHoldingView(input.holdingStatus, ctx), parseHoldingView(input.byStatus, ctx)]
+    .filter((view): view is HoldingView => view !== null)
+    .map(holdingSignature);
+}
+
 function holdingSignature(view: HoldingView): string {
   return view.grants
     .filter((grant) => grant.unvested > 0)
@@ -1065,6 +1077,7 @@ function draftSales(gl: GlView, bh: BenefitView, horizon: string, ctx: Context):
 
 interface Realized {
   lotKey: string;
+  saleDate: string;
   year: number;
   shares: number;
   price: number | null;
@@ -1097,6 +1110,7 @@ interface Settled {
   rsuLots: ParsedRsuLot[];
   esppLots: ParsedEsppLot[];
   sales: EtradeImportResult["sales"];
+  preHorizonSales: EtradeImportResult["preHorizonSales"];
   realized: Realized[];
 }
 
@@ -1107,7 +1121,7 @@ function settleLots(rsu: Map<string, ParsedRsuLot>, espp: Map<string, ParsedEspp
   for (const line of lines) {
     if (line.saleDate < horizon) {
       sold.set(line.lotKey, (sold.get(line.lotKey) ?? 0) + line.shares);
-      realized.push({ lotKey: line.lotKey, year: Number(line.saleDate.slice(0, 4)), shares: line.shares, price: line.price });
+      realized.push({ lotKey: line.lotKey, saleDate: line.saleDate, year: Number(line.saleDate.slice(0, 4)), shares: line.shares, price: line.price });
     } else {
       pending.push({ lotKey: line.lotKey, saleDate: line.saleDate, shares: line.shares, salePricePerShare: salePriceOf(line.price) });
     }
@@ -1115,11 +1129,16 @@ function settleLots(rsu: Map<string, ParsedRsuLot>, espp: Map<string, ParsedEspp
   const kept = new Set<string>();
   const rsuLots = settleKind(rsu, sold, kept, ctx);
   const esppLots = settleKind(espp, sold, kept, ctx);
+  const keptRealized = realized.filter((record) => kept.has(record.lotKey));
   return {
     rsuLots: [...rsuLots],
     esppLots: [...esppLots],
     sales: pending.filter((sale) => kept.has(sale.lotKey)),
-    realized: realized.filter((record) => kept.has(record.lotKey)),
+    preHorizonSales: keptRealized
+      .filter((record) => record.price !== null)
+      .sort((left, right) => (left.saleDate < right.saleDate ? -1 : left.saleDate > right.saleDate ? 1 : 0))
+      .map((record) => ({ lotKey: record.lotKey, saleDate: record.saleDate, shares: record.shares, salePricePerShare: salePriceOf(record.price) })),
+    realized: keptRealized,
   };
 }
 
@@ -1192,9 +1211,11 @@ export function mapEtradeWorkbooks(input: EtradeInput): EtradeImportResult {
   const settled = settleLots(rsu, espp, drafted.lines, input.horizonDate, ctx);
   return {
     horizonStartYear: Number(input.horizonDate.slice(0, 4)),
+    accountPricePerShare: priceTracked(canonical),
     rsuLots: settled.rsuLots,
     esppLots: settled.esppLots,
     sales: settled.sales,
+    preHorizonSales: settled.preHorizonSales,
     residuals: drafted.residuals,
     realizedGains: realizedGainsOf(settled.realized, acquisition),
     rejected: ctx.rejected,

@@ -55,4 +55,48 @@ describe("usePortfolio", () => {
     expect(result.current.lots).toEqual(DEMO_LOTS);
     expect(result.current.clientContext.annualGrossIncome).toBe(180000);
   });
+
+  it("commits an import: appends the lots and sales, marks the lots as imported, and keeps manual lots editable", () => {
+    const { result } = renderHook(() => usePortfolio());
+    act(() => result.current.addLot(lot("manual-1")));
+    act(() => result.current.commitImport({ lots: [lot("imp-1"), lot("imp-2")], sales: [{ lotId: "imp-1", saleDate: "2026-06-01", shares: 2, salePricePerShare: 30 }], context: null }));
+    expect(result.current.lots.map((entry) => entry.id)).toEqual(["manual-1", "imp-1", "imp-2"]);
+    expect(result.current.sales).toHaveLength(1);
+    expect([...result.current.importedIds]).toEqual(["imp-1", "imp-2"]);
+  });
+
+  it("skips an incoming lot whose id already exists, reports it, and never appends a duplicate id", () => {
+    const { result } = renderHook(() => usePortfolio());
+    act(() => result.current.addLot(lot("taken")));
+    let outcome: ReturnType<typeof result.current.commitImport> | undefined;
+    act(() => {
+      outcome = result.current.commitImport({ lots: [lot("taken"), lot("fresh")], sales: [{ lotId: "taken", saleDate: "2026-06-01", shares: 1, salePricePerShare: 30 }], context: null });
+    });
+    expect(outcome).toEqual({ added: ["fresh"], skipped: ["taken"] });
+    expect(result.current.lots.map((entry) => entry.id)).toEqual(["taken", "fresh"]);
+    expect(result.current.sales).toEqual([]);
+    expect([...result.current.importedIds]).toEqual(["fresh"]);
+  });
+
+  it("never appends a duplicate id when two commits run in one batch (the second sees the first)", () => {
+    const { result } = renderHook(() => usePortfolio());
+    const outcomes: ReturnType<typeof result.current.commitImport>[] = [];
+    act(() => {
+      outcomes.push(result.current.commitImport({ lots: [lot("twice")], sales: [], context: null }));
+      outcomes.push(result.current.commitImport({ lots: [lot("twice")], sales: [], context: null }));
+    });
+    expect(outcomes[0]).toEqual({ added: ["twice"], skipped: [] });
+    expect(outcomes[1]).toEqual({ added: [], skipped: ["twice"] });
+    expect(result.current.lots.map((entry) => entry.id)).toEqual(["twice"]);
+  });
+
+  it("replaces the client context on import only when the commit carries one, and resets the import state on demo load", () => {
+    const { result } = renderHook(() => usePortfolio());
+    const context = { ...result.current.clientContext, annualGrossIncome: 90000 };
+    act(() => result.current.commitImport({ lots: [lot("imp-1")], sales: [], context }));
+    expect(result.current.clientContext.annualGrossIncome).toBe(90000);
+    act(() => result.current.resetDemo());
+    expect(result.current.sales).toEqual([]);
+    expect(result.current.importedIds.size).toBe(0);
+  });
 });

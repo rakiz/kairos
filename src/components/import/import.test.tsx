@@ -1,0 +1,130 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { EtradeImportResult, Tracked } from "../../io/etrade";
+import type { SheetRecognition } from "../../io/recognise";
+import { buildXlsx, benefitEsppSheet, benefitRestrictedSheet, glExpandedSheet, layoutSheet, type LayoutRow } from "../../io/__fixtures__/xlsxWriter";
+import EtradeImportView from "./EtradeImportView";
+import TrackedCell from "./TrackedCell";
+import HeaderMapping from "./HeaderMapping";
+import SnapshotSelector from "./SnapshotSelector";
+import ChecksReport from "./ChecksReport";
+
+// Every value below is fabricated.
+const PRIVACY = "Les fichiers restent dans votre navigateur. Aucune donnée n'est envoyée.";
+
+function tracked<T>(value: T | null, status: Tracked<T>["status"], source = "fabricated source", proposal: T | null = null): Tracked<T> {
+  return { value, proposal, status, source };
+}
+
+describe("TrackedCell marks (§7.4 step 4)", () => {
+  it("marks a derived value and reveals its source on focus", () => {
+    render(<TrackedCell field={tracked(42, "derived", "G&L_Expanded!Vest Date FMV")} format={(value) => value} />);
+    expect(screen.getByText("dérivé")).toBeInTheDocument();
+    expect(screen.getByText("Source : G&L_Expanded!Vest Date FMV")).toBeInTheDocument();
+    expect(screen.getByText("42").closest("span[tabindex]")).toHaveAttribute("tabindex", "0");
+  });
+
+  it("shows a manual-required field as an empty cell with its proposal", () => {
+    render(<TrackedCell field={tracked<number>(null, "manual-required", "x", 19)} format={(value) => `${value}`} />);
+    expect(screen.getByText("à saisir")).toBeInTheDocument();
+    expect(screen.getByText("proposition : 19")).toBeInTheDocument();
+  });
+
+  it("shows a manual-optional field as an empty, non-blocking cell", () => {
+    render(<TrackedCell field={tracked<string>(null, "manual-optional")} format={(value) => value} />);
+    expect(screen.getByText("facultatif")).toBeInTheDocument();
+  });
+
+  it("leaves an imported value unmarked", () => {
+    render(<TrackedCell field={tracked("2026-01-02", "imported")} format={(value) => value} />);
+    expect(screen.queryByText("dérivé")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Source :/)).not.toBeInTheDocument();
+  });
+});
+
+describe("HeaderMapping ambiguous headers (M3)", () => {
+  const sheet: SheetRecognition = {
+    sheet: "Blocked",
+    headerRow: 3,
+    headers: ["Record Type", "Vest Date", "Vest Date"],
+    signature: "Blocked|record type|vest date|vest date",
+    kind: "blocked",
+    views: ["holdingStatus", "byStatus"],
+    recordTypes: [],
+    rowCount: 0,
+  };
+
+  it("writes the chosen column to the override record keyed by the sheet signature", () => {
+    const onOverride = vi.fn();
+    render(<HeaderMapping sheet={sheet} overrides={{}} onOverride={onOverride} />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "C" } });
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+    expect(onOverride).toHaveBeenCalledWith("Blocked|record type|vest date|vest date::vest date", "C");
+  });
+});
+
+describe("SnapshotSelector (§5.4)", () => {
+  it("lets the user choose one snapshot and reports the grant differences", () => {
+    const onChoose = vi.fn();
+    render(
+      <SnapshotSelector
+        identities={["G-1|10", "G-1|12"]}
+        chosen="G-1|10"
+        conflicts={[{ subject: "snapshot grant G-1", detail: "unvested 10 (chosen) vs 12 (other)" }]}
+        onChoose={onChoose}
+      />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Instantané 2/ }));
+    expect(onChoose).toHaveBeenCalledWith("G-1|12");
+    expect(screen.getByText("Grant G-1 : unvested 10 (chosen) vs 12 (other)")).toBeInTheDocument();
+  });
+});
+
+describe("ChecksReport (§7.4 step 5)", () => {
+  const result = {
+    checks: [{ name: "grant G-1 tranches", expected: 20, actual: 18, ok: false }],
+    residuals: [{ kind: "unreconciled", grantNumber: "G-1", saleDate: "2026-02-03", quantity: 2 }],
+    rejected: [{ view: "lot", sheet: "G-1:2025-01-01", rowNumber: 0, reason: "soldShares above shares" }],
+    conflicts: [],
+  } as unknown as EtradeImportResult;
+
+  it("renders the check verdict as words, the residual label and the rejected lot", () => {
+    render(<ChecksReport result={result} />);
+    expect(screen.getByText(/écart/)).toBeInTheDocument();
+    expect(screen.getByText(/non réconcilié/)).toBeInTheDocument();
+    expect(screen.getByText("Lot G-1:2025-01-01 : soldShares above shares")).toBeInTheDocument();
+  });
+});
+
+describe("EtradeImportView (happy path, fabricated workbooks)", () => {
+  const RS_ROWS: LayoutRow[] = [
+    { "Record Type": "Grant", "Grant Number": "G-1001", "Grant Date": "15-MAR-2021", "Granted Qty.": 100 },
+    { "Record Type": "Vest Schedule", "Grant Number": "G-1001", "Vest Date": "05/15/2022", "Granted Qty.": 100 },
+  ];
+
+  async function fileOf(name: string, sheets: Parameters<typeof buildXlsx>[0]["sheets"]): Promise<File> {
+    return new File([(await buildXlsx({ sheets })) as BlobPart], name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  it("shows the privacy notice, classifies the dropped files and renders the USD lots", async () => {
+    render(<EtradeImportView />);
+    expect(screen.getByText(PRIVACY)).toBeInTheDocument();
+    const input = screen.getByLabelText("Choisir des fichiers", { selector: "input" }) as HTMLInputElement;
+    const files = [await fileOf("export-gl.xlsx", [glExpandedSheet([])]), await fileOf("export-rs.xlsx", [benefitEsppSheet([]), benefitRestrictedSheet(RS_ROWS)])];
+    fireEvent.change(input, { target: { files } });
+    expect(await screen.findByText("Reconnu : G&L étendu (principal)")).toBeInTheDocument();
+    expect((await screen.findAllByText("Historique des avantages")).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/non simulable tant que non converti/)).toBeInTheDocument();
+    expect((await screen.findAllByText("G-1001")).length).toBeGreaterThan(0);
+  });
+
+  it("asks for the view of an unknown file and accepts the user's choice", async () => {
+    render(<EtradeImportView />);
+    const input = screen.getByLabelText("Choisir des fichiers", { selector: "input" }) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [await fileOf("mystery.xlsx", [layoutSheet("Notes", ["Note"], [{ Note: "free" }])])] } });
+    expect(await screen.findByText(/Format non reconnu/)).toBeInTheDocument();
+    const select = screen.getByRole("combobox", { name: /Vue/ });
+    fireEvent.change(select, { target: { value: "gl" } });
+    expect(select).toHaveValue("gl");
+  });
+});

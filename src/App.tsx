@@ -2,9 +2,12 @@ import { useState } from "react";
 import Amount from "./components/Amount";
 import DisclaimerBanner from "./components/DisclaimerBanner";
 import Diagnostic from "./components/Diagnostic";
+import EtradeImportView from "./components/import/EtradeImportView";
+import ImportCompletion from "./components/import/ImportCompletion";
 import { usePortfolio } from "./hooks/usePortfolio";
 
-const TABS = ["Diagnostic", "Runway", "Comparateur", "Scénarios"] as const;
+// Import sits after Diagnostic: it feeds the dossier that Diagnostic reads.
+const TABS = ["Diagnostic", "Import", "Runway", "Comparateur", "Scénarios"] as const;
 type Tab = (typeof TABS)[number];
 
 // Underline: the inactive tab carries after:right-full (hidden); the active tab
@@ -75,6 +78,20 @@ export default function App() {
         <main className="grid grid-cols-12 gap-x-14 gap-y-11 py-11">
           {activeTab === "Diagnostic" ? (
             <Diagnostic portfolio={portfolio} />
+          ) : activeTab === "Import" ? (
+            <section className="col-span-12">
+              <EtradeImportView
+                completionSlot={(state) => (
+                  <ImportCompletion
+                    result={state.result}
+                    clientContext={portfolio.clientContext}
+                    commitImport={portfolio.commitImport}
+                    report={state.report}
+                    reset={state.reset}
+                  />
+                )}
+              />
+            </section>
           ) : (
             <section className="col-span-7">
               <p className={KICKER}>Module à venir</p>
