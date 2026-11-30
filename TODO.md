@@ -59,6 +59,7 @@ comparator, scenario comparison, printable sheet.
 Tasks:
 - [ ] Module 1: concentration ratios, unvested pipeline, accumulation alert, price stress tests
 - [ ] Cession-gain regime per D19: salary category by default, ≤3× performance-financière exception → PFU, no-risk + >2 yr holding exception; impacts Modules 2/3/4 numbers [BOFiP]
+- [ ] Annual refresh grants (user 2026-11-30, order of magnitude — rough yearly RSU refresh amount, imprecise but pedagogically key): model the yearly refresh vesting feeding the pipeline so Modules 2/3/4 show that NOT selling regularly from the start forces either lots blocked for years or breaching the allowance thresholds into very high TMI brackets; input = annual refresh amount + vest cadence assumption [CGP]
 - [ ] Module 2: runway (D8 lot ordering + fractioning, D3 target vs legal threshold, D9 frozen-rules flag, separate non-qualified/ESPP sale policy)
 - [ ] Module 3: sell-now-vs-wait comparator (D6 symmetric net definition, total + annualized rebound)
 - [ ] Module 4: 3-scenario comparator + complete-plan PDF export via `@media print` (D14: context, lots, diagnostic, sale plan, charts, explanations, banner, rules filename, simulation date)
