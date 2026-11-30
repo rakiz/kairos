@@ -1,6 +1,6 @@
-# E*TRADE import completion — UX and default-values contract (D12 follow-up), rev 4
+# E*TRADE import completion — UX and default-values contract (D12 follow-up), rev 5
 
-Status: design contract, rev 4 (attempt 2.3: round-2 review conditional GO closed — N1–N11 and the citation slips, see §12) · Date: 2026-11-30 · Scope (ALL touched files): io — `src/io/assemble.ts` (precedence, defaults, `hypotheses`, the blocking list), `src/io/completion.ts` (commitPayload, summaryOf, comment at :46), `src/io/importInput.ts` (RESIDUAL_LABEL, labels), new `src/io/hypotheses.ts` (+ `.md`, `.test.ts`); types — `src/types/domain.ts` (D2: `HypothesisEntry`, `HypothesisField`, optional fields on `LotCommon` and `RealizedGains`); tests — `src/io/assemble.test.ts`, `src/io/completion.test.ts`, `src/components/import/ImportCompletion.test.tsx`, new `src/io/__fixtures__/cleanDossier.ts` (+ `.md`); components — `src/components/import/*` (ImportCompletion, CompletionForm, LotBlockingFields → split, QualifiedGrants → rewritten, YearsAndSales, CommitGate, ChecksReport, TrackedCell, UsdFigure, LotsTable, EtradeImportView, new `formEntries.ts`); wave 4 — `src/components/Diagnostic.tsx`, `src/components/LotTable.tsx`. UNCHANGED: `src/io/etrade.ts` (mapper) and `EtradeInput`.
+Status: design contract, rev 5 (attempt 1.5: RSU sellable default upgraded to vest + 365 days, verified on the user's exports; dedicated wave, §13; attempt 2.3: round-2 review conditional GO closed — N1–N11 and the citation slips, see §12) · Date: 2026-11-30 · Scope (ALL touched files): io — `src/io/assemble.ts` (precedence, defaults, `hypotheses`, the blocking list), `src/io/completion.ts` (commitPayload, summaryOf, comment at :46), `src/io/importInput.ts` (RESIDUAL_LABEL, labels), new `src/io/hypotheses.ts` (+ `.md`, `.test.ts`); types — `src/types/domain.ts` (D2: `HypothesisEntry`, `HypothesisField`, optional fields on `LotCommon` and `RealizedGains`); tests — `src/io/assemble.test.ts`, `src/io/completion.test.ts`, `src/components/import/ImportCompletion.test.tsx`, new `src/io/__fixtures__/cleanDossier.ts` (+ `.md`); components — `src/components/import/*` (ImportCompletion, CompletionForm, LotBlockingFields → split, QualifiedGrants → rewritten, YearsAndSales, CommitGate, ChecksReport, TrackedCell, UsdFigure, LotsTable, EtradeImportView, new `formEntries.ts`); wave 4 — `src/components/Diagnostic.tsx`, `src/components/LotTable.tsx`. UNCHANGED: `src/io/etrade.ts` (mapper) and `EtradeInput`.
 Contract amended: `docs/design-etrade-import.md` — by POINTERS in §11 (that document is NOT edited).
 Data rule: no client row, lot value or identifier is cited. File facts are counts or column names. Counts were taken on the local, git-ignored `samples/etrade/` by reading the cell grid; no value was printed.
 Verification status: every code and doc citation was re-read in attempt 2.3. The real-dossier composition (§4.2) is derived by reading the code path, NOT executed; wave 1 asserts it (A2).
@@ -15,7 +15,7 @@ Verification status: every code and doc citation was re-read in attempt 2.3. The
 | U4 | Precedence | For the exposed fields: USER entry > MAPPER value > DEFAULT (§5.1). Assembler signature unchanged. |
 | U5 | Fiscal defaults | Vest price (b, including the vested no-source fallback), payroll discount (g), residual sale price (d) and qualification (a) are FISCAL. The summary names them (§4, §6). |
 | U6 | Expected blockers, real dossier | 3 blocking entries after defaults: the incomplete year's `qualifiedGain`, that year's `acknowledgement`, one lot's `performanceBudgetConsumed`. A2 asserts the composition, not just the count (§4.2). |
-| U7 | Summary | One line PER HYPOTHESIS KIND with its count; the sellable line names the blackout caveat; fiscal lines named; each line links to its zone (§6.1). |
+| U7 | Summary | One line PER HYPOTHESIS KIND with its count; the sellable lines split by lot kind (RSU: observed plan restriction; ESPP: blackout caveat, §13); fiscal lines named; each line links to its zone (§6.1). |
 | U8 | Two counts at commit | Blocking count (data) and failing-check acknowledgement count are separate, both shown (§4.4). |
 | U9 | Post-commit correction | Imported lots are read-only; correction = remove the lot, then re-import; manual answers are NOT persisted (§5.5). |
 | U10 | Waves | 4 waves, each green and committable. The assembler contract and its pinned tests (including `completion.test.ts:64` and `ImportCompletion.test.tsx`) are rewritten in WAVE 1 (§7.1, N2). |
@@ -129,7 +129,7 @@ Rule: a field stays blocking only when no honest default exists. A default that 
 | c2. `qualifiedGain` complete year | NO CHANGE | derived | Computed by the mapper (`etrade.ts:1162-1180`). |
 | c3. `qualifiedGain` + `acknowledgement` of an incomplete year | BLOCKING | none | The year is incomplete when a pre-horizon line lacks its sale price OR its acquisition FMV (`etrade.ts:1166`). The assembler does not recompute the year (§2). |
 | d. post-horizon residual sale price | DEFAULT | canonical account price (`hypothese`, FISCAL) | The price of a simulated sale: PFU gain (`gains.ts:48-56`). Supersedes the blocking of `design-etrade-import.md:179`. |
-| e. sellable date | DEFAULT | blocked-row date when present (`imported`, mapper); else vest date (RSU) or purchase date (ESPP) (`hypothese`, not fiscal) | Precedence in the mapper (§2). Blackout windows deferred (§10). |
+| e. sellable date | DEFAULT | blocked-row date when present (`imported`, mapper); else vest + 365 days (RSU, H44, observed on 29 of 29 populated tranches) or purchase date (ESPP, no restriction recorded) (`hypothese`, not fiscal) | Precedence in the mapper (§2). Blackout windows deferred (§10); the RSU default is specified in §13. |
 | f. grant date | DEFAULT (approved, Q-C) | earliest vest date of the same grant (`hypothese`, not fiscal) | No engine formula reads it. |
 | g. `discountTaxedViaPayroll` | DEFAULT | mapper proposal `true` (`propose`, FISCAL) | Excluded from gross income when true (`validate.ts:83-84`). |
 | h. ESPP purchase price or market value null | BLOCKING (file-side) | none | Critical purchase value. Rare: the BenefitHistory fallback covers it. |
@@ -166,7 +166,7 @@ Derived by reading the code path of §4.1. Not executed in this round. The resid
 
 For the fields the correction UI exposes (sellable date, discount, vest price): USER entry > MAPPER value > DEFAULT.
 - vest price: `accepted ?? valueOrNull(parsed) ?? canonical` (today `assemble.ts:86` is `mapper ?? accepted`);
-- sellable: `manual.sellableFromByLot ?? valueOrNull(sellable) ?? vest/purchase` (today `:93`);
+- sellable: `manual.sellableFromByLot ?? valueOrNull(sellable) ?? vest + 365 days (RSU) / purchase date (ESPP)` (today `assemble.ts:126-132`, §13);
 - discount: `manual.discountTaxedByLot ?? valueOrNull(parsed) ?? proposal` (today `:152`).
 Signature unchanged. A user entry removes the hypothesis mark of that field. The mapper is untouched. Listed in §11.
 
@@ -184,7 +184,8 @@ Signature unchanged. A user entry removes the hypothesis mark of that field. The
 - b′: « Aucun prix de vest dans les fichiers : valeur comptable actuelle appliquée (hypothèse fiscale). Modifiable. »
 - c1: « Plus-values en capital non calculées par l'import : 0 proposé, sans effet sur la simulation actuelle. Modifiable. »
 - d: « Prix de vente futur = valeur comptable actuelle, pas un prix de vente attendu (hypothèse fiscale). Modifiable. »
-- e: « Disponible à partir du : date d'acquisition proposée, sous hypothèse sans blackout — modifiable. »
+- e-RSU: « Disponible à partir du : vente possible un an après l'acquisition (vest + 365 jours), restriction du plan observée sur vos exports — modifiable. »
+- e-ESPP: « Disponible à partir du : date d'achat proposée ; aucune restriction enregistrée dans vos exports, fenêtres de vente non connues — modifiable. »
 - f: « Date d'attribution non trouvée : première date d'acquisition proposée. »
 - g: « Rabais ESPP supposé soumis à la paie (hypothèse fiscale). Modifiable. »
 
@@ -212,7 +213,7 @@ The defaulted vest price (b) and the defaulted vested price (b′) have NO simul
 ### 6.1 Summary zone (always visible)
 
 One line PER HYPOTHESIS KIND (field), with its count and a link to its zone. Lines (French):
-- « Disponible à partir du : {n} lots, sous hypothèse sans blackout » (the blackout caveat on the same line; links to the lots zone).
+- « Disponible à partir du : {n} lots RSU, vest + 365 jours (restriction du plan) » and « Disponible à partir du : {m} lots ESPP, date d'achat (fenêtres non connues) » — one line per lot kind, each linking to the lots zone (§13).
 - « Qualification : {k} attributions non qualifiées par défaut — hypothèse fiscale » (fiscal; links to the qualification zone).
 - « Prix de vest futur : {n} tranches au prix comptable actuel — proposition, base fiscale » (fiscal; links to the lots zone).
 - « Prix de vest absent du fichier : {n} lots au prix comptable actuel — hypothèse fiscale » (fiscal, vested fallback; links to the lots zone; omitted when n = 0).
@@ -305,7 +306,7 @@ UI helper (W1): `withEntry` moves from `LotBlockingFields.tsx` to `src/component
 Pinned tests rewritten IN WAVE 1 (N2), not weakened:
 - `assemble.test.ts:137` (isQualified blocks) → defaults to non-qualified, one entry per grant, fiscal.
 - `assemble.test.ts:143` (vest proposal blocks) → applies the account price as `propose`, fiscal; a manual value wins (§5.1).
-- `assemble.test.ts:159` (sellable blocks) → vest/purchase date as `hypothese`; the mapper's blocked-row date wins; a manual date wins over the mapper.
+- `assemble.test.ts:159` (sellable blocks) → vest + 365 days (RSU) / purchase date (ESPP) as `hypothese` (§13); the mapper's blocked-row date wins; a manual date wins over the mapper.
 - `assemble.test.ts:171-180` (post-horizon residual with no price blocks) → the sale takes the canonical price as `hypothese`, fiscal; not blocking.
 - `assemble.test.ts:236` (capitalGains blocks) → 0 as `hypothese`, not fiscal.
 - `assemble.test.ts:247` (discount proposal blocks) → applies the proposal as `propose`, fiscal; the manual `false` wins.
@@ -320,9 +321,9 @@ Acceptance:
 - A1 (wave 1) clean fixture, zero manual input: `canCommit === true`; `hypotheses` non-empty; the fiscal count equals the grant count + the vest-price entries of the unvested lots + the payroll-ESPP proposals (computed from the fixture).
 - A2 (wave 1) REAL dossier, counts and compositions only (`it.skipIf` when `samples/etrade/` is absent): the blocking entries are exactly the 3 of §4.2, asserted by (field, subject): `yearQualifiedGain` for 2023, `yearAcknowledgement` for 2023, `budgetAddend` for one lot. Printed output: counts only.
 - A3 (wave 1) each default has its entry; no entry for a user-supplied value.
-- A4 (wave 1) sellable precedence: blocked-row date present → no entry; absent → vest or purchase date as `hypothese`.
+- A4 (wave 1) sellable precedence: blocked-row date present → no entry; absent → RSU vest + 365 days, ESPP purchase date, as `hypothese` (re-pinned by §13).
 - A5 (wave 2) `commitPayload`: committed lots = non-blocked lots; every grant entry is on every lot of its grant (N1); year entries on the year.
-- A6 (wave 3) summary lines per kind with counts; the blackout caveat on the sellable line; every zone closed by default (no `open` attribute); the gate opens after the failing-check acknowledgement; the commit message count equals `blockingCount`.
+- A6 (wave 3) summary lines per kind with counts; the sellable lines per lot kind (§13); every zone closed by default (no `open` attribute); the gate opens after the failing-check acknowledgement; the commit message count equals `blockingCount`.
 - A7 (wave 4) a committed lot with entries shows its caption in the Diagnostic lot row; a grant entry shows on each lot of the grant.
 
 ## 9. Risks, deviations and blast radius
@@ -338,7 +339,7 @@ Acceptance:
 
 - R1 Fiscal (highest): the fiscal lines now include the vest prices of the unvested lots (b, b′), the payroll discounts (g), the residual sale prices (d), and qualification (a). Their total is large and is shown as a named fiscal line each. Mitigation: the fiscal count in the summary, the bulk action on qualification, the notices, the Diagnostic caption (wave 4). Never auto-ticked.
 - R2 Fiscal: discount default `true` changes `esppExcludedFromGrossIncome` (`validate.ts:83-84`). Same mitigation.
-- R3 Blackout: a sellable hypothesis earlier than the real release lets a post-horizon sale validate against a date the lot cannot yet be sold (`validate.ts:118`). Mitigation: the caveat on the summary line, the per-row notice, the badge, the deferred refinement (§10).
+- R3 Blackout: a sellable hypothesis earlier than the real release lets a post-horizon sale validate against a date the lot cannot yet be sold (`validate.ts:118`). Mitigation (rev 5): the RSU default follows the observed restriction, so the blackout caveat applies to ESPP and the sale windows stay deferred (§10); the summary line, the per-row notice, the badge, the deferred refinement (§10).
 - R4 FX (restated, N3): the defaulted vest price has no simulation effect ONLY while the lot is FX-excluded (`convert.ts:39-40`, future acquisition date, `pairs.ts:10-16`). That is an FX gap, not a design property; the value's fiscal reach (§4 b) returns the moment the lot is converted. Not fixed here.
 - R5 Silent zero: capitalGains `0` (D3). Mitigation: the « sans effet » line, the editable entry, the summary line.
 - R6 Hidden detail: a blocker inside a closed zone. Mitigation: every blocker is a summary line with a link (§6.3).
@@ -373,7 +374,7 @@ Acceptance:
 - §7.4 step 7b (`:301`): the unvested vest price is a default (`propose`, fiscal), not blocking.
 - §7.4 step 7c (`:302`) and §0 addendum (`:45-46`): capitalGains is a default (`0`, `hypothese`, D3); the incomplete-year rule is UNCHANGED (§4 c3).
 - §7.4 step 7d (`:303`): the residual sale price is a default (fiscal), not blocking.
-- §7.4 step 7e (`:304`) and §5.2: the sellable date falls back to vest/purchase date as `hypothese`.
+- §7.4 step 7e (`:304`) and §5.2: the sellable date falls back to vest + 365 days (RSU) / purchase date (ESPP) as `hypothese` (rev 5, §13).
 - §7.4 step 7f (`:305`): the grant date falls back to the earliest vest date as `hypothese`.
 - §7.4 step 7g (`:306`): the discount is a default (`propose`, fiscal), not "never assumed".
 - §7.4 step 7 blocking list (header `:299`, items `:300`–`:307`): the remaining blocking classes are §4 c3, h, i, j; the failing-check acknowledgement (k) is a separate gate (§4.4).
@@ -394,6 +395,35 @@ Acceptance:
 - N7 `HypothesisField` union and one vocabulary mapped to PendingField strings: §3.1, §3.2.
 - N8 vested no-source fallback as `hypothese`: §4 (b′), §5.2.
 - N9 duplicated « {n} lots » removed from the sellable line: §6.1.
+
+## 13. Sellable default upgrade (attempt 1.5, rev 5)
+
+Facts (probe, read-only, counts and day differences only, attempt 1.5): on the Blocked sheets of both holding snapshots, First Sellable Date = Vest Date + 365 days on 29 of 29 populated RSU tranches (15 + 14); Transferable Date = First Sellable Date on those rows; 27 tranches (10 + 17) have blank sellable columns (older tranches: an export threshold on vest recency, not a different rule). ESPP First Sellable and Transferable read "NA": no recorded restriction.
+
+Verdict (rev 5):
+- RSU with no recorded sellable date: default `vest + 365 days` (H44 of the runway design, [CGP], data-backed), kind `hypothese`, fiscal `false`. The notice changes (e-RSU, §5.3).
+- ESPP: the purchase date stays the default; the notice changes (e-ESPP, §5.3).
+- Precedence unchanged: USER > MAPPER > DEFAULT (§5.1). An imported First Sellable Date still wins.
+- Composition unchanged: sellable is not a blocking field; the real-dossier composition of §4.2 does not move.
+
+Where it lands (dedicated small wave IMP-5, after UX Import 2 wave 4; this wave is the only code change of rev 5):
+- `src/io/hypotheses.ts`: `availableFromDateHypothesis(subject, lotKind)` takes the lot kind (RSU or ESPP); the notice constant `NOTICE.sellable` (`:14`) is split into `NOTICE.sellableRsu` and `NOTICE.sellableEspp`; a pure helper `addDaysIso(iso, days)` (UTC arithmetic; oracle: `addDaysIso("2024-02-29", 365)` = `"2025-02-28"`).
+- `src/io/assemble.ts`: `sellableOf` (`:126-132`) takes the lot kind; its fallback is `addDaysIso(vestDate, 365)` for RSU and the purchase date for ESPP. The two callers (`:257` RSU, `:271` ESPP) pass the kind.
+- `src/components/import/HypothesisSummary.tsx` (UX Import 2 wave 3 file): one summary line per lot kind for the sellable field, copy only.
+- `.md` companions of `hypotheses.ts`, `assemble.ts`, `HypothesisSummary.tsx`.
+
+Tests re-pinned (the old default is removed, not weakened):
+- `src/io/hypotheses.test.ts:23` (the `NOTICE.sellable` constant), `:72-73` (the expected entry of `availableFromDateHypothesis`), `:90` (identity) → the RSU and ESPP constants and the new signature.
+- `src/io/assemble.test.ts:82` (the notice constant) and the default case of the sellable test (`:159` in the rev-2 pin list): RSU default = vest + 365 days; ESPP default = purchase date. The mapper-given cases (`:98`, `:112`) stay.
+- `src/components/import/ImportCompletion.test.tsx`: the blackout assertion → the per-kind wording.
+- New: `addDaysIso` (the leap oracle above); RSU default equals vest + 365 days on the clean fixture; ESPP default equals the purchase date.
+
+Acceptance (A4, re-pinned): a blocked-row sellable date present → imported, no entry; absent on RSU → `vest + 365 days` as `hypothese` with the e-RSU notice; absent on ESPP → purchase date as `hypothese` with the e-ESPP notice. Green: `npm test` (every file).
+
+Consequences recorded:
+- The runway's real-dossier view (runway rev 3.2, §3.8, §12) consumes this default; the runway's own waves 1–2 use explicit fixture dates and are not affected.
+- The regular strategy of the runway then sells at vest + 1 year. The user's observed RSU sales happen 18 to 48 months after vest (user report): the runway's calendar is a rule, not a prediction (runway R-o).
+- The blackout caveat is kept for ESPP (no restriction recorded, sale windows unknown). The sale windows stay deferred (§10).
 - N10 the clean fixture carries a priced past sale; §1 reworded: §1, §7.1.
 - N11 TrackedCell `effective` wiring: §7.3 (LotsTable computes the assembly and passes the assembled value; TrackedCell uses it when the mapper value is null).
 - Citation slips: §7.4 sub-items at `:300`–`:306` (header `:299`, optional `:307`), added-filter `ImportCompletion.tsx:49-50`, commit summary `EtradeImportView.tsx:98-104`, LotsTable render `EtradeImportView.tsx:119` (§2, §7.3, §11).
