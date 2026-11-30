@@ -44,6 +44,7 @@ Rev 3 change log (round-2 review, one line per finding):
 - slice-1 addendum (rev 3 kept, reader fail-closed decisions, attempt 8.2): the reader refuses a zip64 archive and an encrypted member (`unsupported-zip`), a column beyond 16 383 (`malformed-xml`) and an empty `<v>` on a shared-string cell (`malformed-xml`); a serial below 1 (1900 epoch) or below 0 (1904 epoch) is `null`; the phonetic runs (`<rPh>`) are skipped. Recorded in `src/io/xlsx.md`.
 - slice-3 addendum (attempt 9.6): §7.4.7c capitalGains is blocking on every past-sale year; the mapper's `accountPricePerShare` (§7.1, §5.3) feeds the assembler; file recognition is decided per file (benefit view = ESPP + Restricted Stock sheets; the collapsed variants are dropped as subset-of-expanded; the collapsed G&L is kept as cross-check, never read).
 - slice-3 addendum (attempt 9.5): §7.4.7c incomplete years collect manual qualifiedGain + capitalGains — the domain requires both finite (validate), the importer cannot compute them without a sale price.
+> *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for capitalGains and the discount proposal.*
 - slice-3 addendum: EtradeImportResult carries preHorizonSales — the priced pre-horizon sale lines in sale order — so §5.8's performanceBudgetConsumed derivation is implementable (§7.2); unpriced residuals stay in residuals[].
 - slice-2 addendum (attempt 8.3, narrowed in 8.4): `Discount Percent` (§3, BenefitHistory ESPP paragraph) is informative-only and has no slot in the §7.1 result types, so no mapped field carries a percentage. The §9 percent shape (`15%`) is NOT exercised: `parseNumber` rejects it and no test carries it. The §9 parsing bullet is narrowed to the reachable shapes: `$`-prefixed text with a thousands separator, and `--` placeholders.
 
@@ -110,6 +111,7 @@ Dates are parsed by a strict regex, then `isIsoDate` (src/util/guards.ts). An un
 ### 5.1 vestPricePerShare (RSU)
 
 Priority: (1) `Market Value at Release` of the tranche (holding sheets, vested tranches); (2) `Vest Date FMV` of a G&L row with `Plan Type` = `RS` on the same (grant, vest date); ESPP rows are never a source (W3); (3) `Taxable Gain` ÷ tranche quantity; (4) none → `manual-required`. Unvested tranches have no vest price yet: `proposal` = canonical account price (§5.3), `value` empty, blocking until accepted or edited (§7.4, item 7b). The three sources agreed on every vested tranche checked during design; disagreement above one centime per share is a reconciliation warning.
+> *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for vestPricePerShare.*
 
 ### 5.2 Availability and vesting year (B3, R2-B5, Q2) — ALREADY APPLIED in HEAD 24aad58: verify only
 
@@ -177,6 +179,7 @@ Matching is by group, not by line (R2-B2). RSU event `Shares sold` rows and G&L 
 - Event group with no G&L group: RSU residual. Quantity known, price unknown. Assigned to a tranche only when unique: exactly one tranche of that grant has remaining held quantity equal to the residual. Before the horizon, a uniquely assigned residual is `derived-residual`: added to that tranche's `soldShares`, no price needed, flagged in the preview, never recreated as a held lot. Otherwise `unreconciled`.
 - Same group, quantity gap (sums differ): the gap quantity is reported as `unreconciled`, with a warning. Not a per-line phantom.
 - Residual on or after the horizon: the sale is kept with price `manual-required`, blocking commit (`manual-price`).
+> *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for the post-horizon residual sale price.*
 - Unmatched ESPP event: the event carries only a date and a quantity (no purchase date, no lot key). It is an `unreconciled` residual: reported and acknowledged, never merged into a lot, never counted in `soldShares`.
 - ESPP sell-to-cover rows are the opposite case: present in G&L, absent from the event log, classified as sell-to-cover (§4).
 
@@ -184,6 +187,7 @@ The sample contains both kinds of residual (an RSU event group without a G&L gro
 
 ### 5.8 Fields with no source
 
+> *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for isQualified.*
 | Field | Status | Why |
 |---|---|---|
 | `RsuLot.isQualified` | M per grant, blocking | Not in any view (Q1) |
@@ -242,6 +246,7 @@ Rules:
 ```ts
 export type FieldStatus = "imported" | "derived" | "derived-residual" | "unreconciled" | "manual-required" | "manual-optional";
 // value: the field as committed. proposal: a suggestion shown to the user, never committed without acceptance (W5).
+// SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for the mapper proposals (vest price, discount); a proposal is applied as propose.
 export interface Tracked<T> { value: T | null; proposal: T | null; status: FieldStatus; source: string; } // source e.g. "G&L_Expanded!Vest Date FMV"
 export interface EtradeInput {                     // parsed workbooks, keyed by family; the mapper reads no file
   gl?: XlsxWorkbook; glCollapsed?: XlsxWorkbook;
@@ -273,6 +278,7 @@ Pure over its arguments: no file access, no clock, no DOM. The UI layer reads an
 ### 7.2 Lot assembly: ParsedRsuLot → RsuLot, ParsedEsppLot → EsppLot
 
 RsuLot (`domain.ts`): `id` = `${grantNumber}:${vestDate}`. `label` = grant number. `holder` = manual-optional. `currency` = `USD` with flag. `shares` = tranche quantity (integer after §5.5 rounding). `soldShares` = `soldBeforeHorizon` (includes the uniquely assigned `derived-residual`s, §5.7). `availableFromDate` = `sellableFromDate` (§5.2 precedence; unknown → `manual-required`, blocking). `kind` = `RSU`. `status` from the unvested quantity. `isQualified` = manual per grant (blocking). `grantDate`, `vestDate`. `ageDate` = null (manual-optional). `purchasePricePerShare` = null (inert). `plannedSaleYear` = null (inert). `vestPricePerShare` (§5.1; unvested: `proposal` = account price, blocking until accepted or edited). `currentPricePerShare` = canonical account price (§5.3, `derived`). D19 fields (W6): `financialPerformance` = null (declared-absent, engine default); `lossRiskAbsent` = false (declared-absent); `performanceBudgetConsumed` = derived from the priced pre-horizon sales (D19 split), `manual-required` where a pre-horizon sale price is a residual.
+> *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for isQualified, vestPricePerShare, availableFromDate, discount.*
 
 EsppLot: `id` = `ESPP:${purchaseDate}`, `label` = purchase date text, `holder` (manual-optional), `currency` (USD flag), `shares` = purchased quantity, `soldShares` = `soldBeforeHorizon`, `availableFromDate` = `sellableFromDate` (§5.2 precedence, blackout-aware; not `purchaseDate`), `kind` = `ESPP`, `purchaseDate`, `purchasePricePerShare` and `marketValueAtPurchasePerShare` (G&L precision, M5), `offeringStartFmv`, `discountTaxedViaPayroll` (D, Q6), `currentPricePerShare` = account price. D19 fields as for RSU.
 
@@ -294,9 +300,11 @@ ClientContext (`domain.ts`), the seven manual fields of the completion form: `fi
 2. Per view: sheets, row counts, record types, header mapping table (field → header → column → status). The `dropped` echo of the mapper input is a contract kept for the record; the view always passes it empty, since set-aside files are shown per field in step 1.
 3. Ambiguous headers: a select with candidate columns. The choice is stored under the file's header signature (m-selector) and reused for the same export format.
 4. Lots table with a status per field: `imported` (no mark), `derived` / `derived-residual` / `unreconciled` (mark + source on focus), `manual-required` (empty cell, blocks commit), `manual-optional` (empty cell, does not block). Currency flag on each lot; USD lots show "non simulable tant que non converti" (R2-B6). Imported lots are read-only in the Phase 2 lot form (R2-B5).
+   *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for the statuses of the defaulted fields (proposé, hypothèse); manual-required means a blocking class only.*
 5. Snapshot selector (§5.4) and conflicts with per-grant differences.
 6. Reconciliation checks, residual list (§5.7) and rejected-row report.
 7. Manual completion form. Blocking: the commit is refused until these are set:
+   *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for the defaulted-field statuses (proposé, hypothèse).*
    a. `isQualified` per grant (Q1);
    b. the unvested vest-price proposal, accepted or edited (W5);
    c. `realizedGains` for EVERY past-sale year (§7.4.7c, attempt 9.6): `capitalGains` is required for every year (blocking; the mapper marks it `manual-required`, §7.4 step 4). A complete year shows the computed `qualifiedGain` (read-only, derived). An incomplete year (R2-B4) collects its `qualifiedGain` by hand with an explicit acknowledgement (arbitration 9.5; the importer cannot compute it without a sale price). Both values are required, finite (validate.ts:87-92);
@@ -317,6 +325,7 @@ Open items (non-blocking):
 - (a) The residual kinds in the sample need the user to confirm the holdings after those sales (§5.7).
 - (b) The ESPP residual quantity must be recounted on the final snapshot before the test fixture is frozen.
 - (c) `capitalGains` per past sale year has no formula in this revision (manual slot, §7.4 item 7c); a formula needs confirmation by the engine owner.
+  *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for capitalGains.*
 - (d) Horizon-year part of `realizedGains`: pre-horizon sales of `horizonStartYear` go to `soldShares` (§5.9). Whether the engine needs a `realizedGains` entry for that year is to be confirmed by the engine owner.
 
 ## 9. Tests

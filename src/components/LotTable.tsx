@@ -27,6 +27,20 @@ function statusOf(lot: Lot): ReactNode {
   return <>Non acquis, <Amount iso={lot.vestDate} /></>;
 }
 
+// The defaults applied to a lot at import (§5.4): one visible line per entry, never a tooltip-only carrier (ANTI_PATTERNS 27).
+function LotHypotheses({ lot }: { lot: Lot }) {
+  if (!lot.hypotheses || lot.hypotheses.length === 0) return null;
+  return (
+    <>
+      {lot.hypotheses.map((entry) => (
+        <p key={`${entry.field}|${entry.subject}`} className="m-0 mt-1 font-serif text-note italic text-ink-muted">
+          {entry.kind === "propose" ? "proposée" : "hypothèse"}{entry.fiscal ? " fiscale" : ""} : {entry.notice}
+        </p>
+      ))}
+    </>
+  );
+}
+
 function typeOf(lot: Lot): string {
   if (lot.kind === "ESPP") return "ESPP";
   return lot.isQualified ? "RSU, qualifié" : "RSU, non qualifié";
@@ -99,6 +113,7 @@ export default function LotTable({ lots, reported, onEdit, onRemove, importedIds
                   {typeOf(lot)}
                   {lot.currency !== "EUR" && `, ${lot.currency}`}
                 </p>
+                <LotHypotheses lot={lot} />
               </td>
               <td className={`${CELL} font-sans text-label font-semibold tracking-[0.12em] uppercase text-ink`}>
                 {statusOf(lot)}

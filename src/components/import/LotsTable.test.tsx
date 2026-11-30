@@ -156,7 +156,8 @@ describe("import preview (LotsTable)", () => {
   it("names the USD lots as not simulable until converted to the dossier, with the simulation not wired", () => {
     render(<LotsTable result={usdResult()} fx={storeWith(vi.fn(() => new Promise<Response>(() => undefined)))} />);
     const note = screen.getByText(new RegExp(GUARD));
-    expect(note.textContent).toContain("la conversion FX se fait à l’ajout");
+    expect(note.textContent).toContain("les montants affichés sont convertis en EUR à l’affichage (une proposition reste en USD), le lot ajouté garde sa devise");
+    expect(note.textContent).not.toContain("à l’ajout ;");
     expect(note.textContent).toContain("simulation non branchée");
     expect(note.textContent).toContain("GR-1");
   });

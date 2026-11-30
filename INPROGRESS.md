@@ -10,7 +10,8 @@
 
 None — next: TODO.md Phase 2, « Tolerant generic CSV import » (line 46,
 kept for the end per the 2026-11-29 arbitration) or « localStorage
-persistence » (line 50).
+persistence » (line 50) ; ligne Phase 3 dédiée au refresh annuel ajoutée
+(2026-11-30, note utilisateur).
 
 ## Budget
 
@@ -25,14 +26,30 @@ spent: $0 (from the usage ledger; orchestrator-updated)
 
 ## Decision log
 
-- UX Import close (2026-11-30) : deux vagues fast, un commit (les vagues
-  partagent App.tsx/App.md — un commit de la wave 1 seule ne compile pas).
-  Wave 1 = onglets Import→Diagnostic→Runway→Comparateur→Scénarios, défaut
-  Import (tests : disclaimer ×5 avec aria-current, ordre des onglets épinglé,
-  montage par défaut = vue import + PRIVACY_NOTICE via la constante importée,
-  cas type derrière un clic Diagnostic). Wave 2 = écran Import par champ
-  fail-closed (gl/benefit requis, snapshot ≤2 ByStatus par ordre de nom +
-  ≤1 ByBenefitType, rejets nommant la vue détectée, « Remplacé » listé,
+- UX Import 2 close (2026-11-30) : 4 vagues (W1 RIGOROUS strong-code :
+  contrat assembleur défaut+notice, 76343eb ; W2 fast : persistance + résumé
+  par kind, 36b5561 ; W3 fast — DÉPASSEMENT déclaré, see ledger : UI
+  regroupée, 2efb43d ; W4 fast : captions Diagnostic + SUPERSEDED) — 514
+  tests / 40 fichiers, build propre. Contrat : docs/design-import-completion-ux.md
+  rev 4 (architectural : design producer + 2 rounds de revue indépendante,
+  GO conditionnel atteint) ; SUPERSEDED dans design-etrade-import.md. Sur le
+  dossier réel : 3 bloquants restants (qualifiedGain 2023 + ack + 1 addend),
+  ~72 hypothèses dont 6 fiscales, 31 « proposé » — valeurs dérivées du code
+  et confirmées par exécution (revue r1). Déviations : HypothesisEntry/
+  kinds (D2 approuvé), capitalGains 0 (D3 approuvé), grant-date = premier
+  vest (Q-C), D1 différé (colonne Qualified Plan? vide 0/25), R4 sur
+  LotTable.tsx (~68 l., préexistant). Arbitrages utilisateur : tout en
+  défaut+notice (qualification incluse, action groupée), sellable par
+  hypothèse + caveat blackout au résumé, ack des contrôles conservé, fenêtres
+  de vente trimestrielles = raffinement différé ([CGP], §9 du doc).
+- UX Import close (2026-11-30) : deux vagues fast, un commit 750fcd9 (les
+  vagues partagent App.tsx/App.md — un commit de la wave 1 seule ne compile
+  pas). Wave 1 = onglets Import→Diagnostic→Runway→Comparateur→Scénarios,
+  défaut Import (tests : disclaimer ×5 avec aria-current, ordre des onglets
+  épinglé, montage par défaut = vue import + PRIVACY_NOTICE via la constante
+  importée, cas type derrière un clic Diagnostic). Wave 2 = écran Import par
+  champ fail-closed (gl/benefit requis, snapshot ≤2 ByStatus par ordre de nom
+  + ≤1 ByBenefitType, rejets nommant la vue détectée, « Remplacé » listé,
   « Écarté, jamais lu » pour les variantes réduites) + bouton cas type avec
   statut visible ; FileRoles + defaultRoles supprimés ; mapper intact.
   480 tests (38 fichiers), build propre. Revues : r1+r2 par vague, 0 majeur,
