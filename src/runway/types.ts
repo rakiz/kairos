@@ -74,3 +74,73 @@ export interface RefreshPlan {
   // Modelled grants whose tranches all round down to zero shares (RW-7).
   grantsRoundedToZero: number[];
 }
+
+// The D19 channel of one year (runway design §3.7): the engine's netted salary and PFU sums, re-derived budget and exception.
+export interface D19YearDisplay {
+  // Engine cessionSalaryGain after loss netting (RW-19).
+  salaryGain: number;
+  // Engine cessionPfuGain after loss netting (RW-19).
+  pfuGain: number;
+  // Sum of the year's split budgetUsed, re-derived with the exported helpers.
+  budgetUsed: number;
+  // Count of the year's sales on which the lot-level exception applies.
+  exceptionTranches: number;
+  // "h20" when a sale of the year has no explicit financialPerformance (H20), else "acquisition".
+  basis: "acquisition" | "h20";
+  // The lossRiskAbsent value and its origin (§3.7).
+  lossRiskAbsent: "false-import" | "true-saisi" | "true-manual";
+}
+
+// One row of the calendar. Computed rows carry the engine's figures; stock-only rows (R11) carry the stock only.
+export interface StrategyYear {
+  year: number;
+  row: "computed" | "stockOnly";
+  acquisitionGain: number | null;
+  capConsumed: number | null;
+  // acquisitionGain - capConsumed (R6); positive means the year is over the cap.
+  overshoot: number | null;
+  d19: D19YearDisplay | null;
+  // EUR: sellable qualified shares still held at year end, valued on the price path (no tax).
+  blockedStock: number;
+  // Qualified shares held at year end (LEDGER).
+  heldQualifiedEnd: number;
+  householdTaxableBase: number | null;
+  tmi: number | null;
+  totalTax: number | null;
+  frozenAssumption: boolean;
+  tranches: SaleTranche[];
+}
+
+// The projection of one strategy (runway design §3.1).
+export interface StrategyResult {
+  strategy: Strategy;
+  // Engine span of the plan: first year to the N+1 year after the last event.
+  engineSpan: { start: number; end: number };
+  // Horizon intersected with the engine span (R8): the computed rows.
+  rowSet: { from: number; to: number };
+  years: StrategyYear[];
+  // Refresh grant years inside the window (R9).
+  modelledGrants: number[];
+  // First refresh grant year outside the window, when a refresh exists.
+  unmodelledGrantsFrom: number | null;
+  computedYears: number;
+  blockedYears: number;
+  overshootYears: number;
+  maxTmi: number | null;
+  // Sum of totalTax over the computed rows.
+  totalTaxHorizon: number;
+  // Shares held after the last horizon year, refresh shares included.
+  residualHeldAtEnd: number;
+  // Tax of the N+1 row when that row is outside the row set (signed); zero otherwise (R-f).
+  pendingCsgCarry: number;
+  ledger: LedgerEntry[];
+}
+
+// A FATAL result (runway design §7.2): the projection did not run. `error` is the engine's English message.
+export interface RunwayError {
+  readonly error: string;
+}
+
+export function isRunwayError(value: StrategyResult | RunwayError): value is RunwayError {
+  return "error" in value;
+}

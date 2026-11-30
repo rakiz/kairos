@@ -3,7 +3,7 @@ import type { ClientContext, RsuLot } from "../types/domain";
 import type { RefreshCadence } from "../types/rules";
 import { addDays, addMonths } from "./dates";
 import { checkRunwayParams, priceFactor, sessionYear } from "./params";
-import type { EngineLot, RefreshInput, RefreshPlan, RunwayParams } from "./types";
+import type { EngineLot, RefreshPlan, RunwayParams } from "./types";
 
 // Tolerance absorbing binary error in value / price before the floor (an exact ratio must not drop one share).
 const SHARE_EPS = 1e-9;
@@ -11,7 +11,6 @@ const SHARE_EPS = 1e-9;
 // Everything a tranche needs from the caller, bundled once per call (R9: no deep parameter threading).
 interface RefreshFrame {
   grantYear: number;
-  input: RefreshInput;
   cadence: RefreshCadence;
   params: RunwayParams;
   ctx: ClientContext;
@@ -37,9 +36,9 @@ function trancheSpecs(cadence: RefreshCadence): TrancheSpec[] {
 function refreshLot(frame: RefreshFrame, index: number, spec: TrancheSpec): EngineLot {
   const grantDate = `${frame.grantYear}-${frame.cadence.grantMonthDay}`;
   const vestDate = addMonths(grantDate, spec.monthsAfterGrant);
-  const reference = frame.input.referencePricePerShare;
+  const reference = frame.params.refresh.referencePricePerShare;
   const vestPrice = reference * priceFactor(frame.params, frame.ctx, yearOf(vestDate));
-  const value = spec.fraction * frame.input.annualGrantValueEur;
+  const value = spec.fraction * frame.params.refresh.annualGrantValueEur;
   const lot: RsuLot = {
     id: `refresh:${frame.grantYear}:${index}`,
     label: `renouvellement ${frame.grantYear}, tranche ${index}`,
@@ -63,26 +62,21 @@ function refreshLot(frame: RefreshFrame, index: number, spec: TrancheSpec): Engi
 }
 
 // The tranches of one annual grant, zero-share tranches included (the caller drops them from the engine copy).
+// The annual value and the reference price are read from params.refresh (the single copy of the input).
 export function refreshTranches(
   grantYear: number,
-  input: RefreshInput,
   cadence: RefreshCadence,
   params: RunwayParams,
   ctx: ClientContext,
 ): EngineLot[] {
   checkRunwayParams(params);
-  const frame: RefreshFrame = { grantYear, input, cadence, params, ctx };
+  const frame: RefreshFrame = { grantYear, cadence, params, ctx };
   return trancheSpecs(cadence).map((spec, index) => refreshLot(frame, index, spec));
 }
 
 // Refresh lots of the window (runway design §3.3, R9): grant years start+1 .. start+horizon-6, so that the last
 // tranche of the last modelled grant is sellable inside the horizon. A zero annual value means no refresh at all.
-export function refreshLots(
-  input: RefreshInput,
-  cadence: RefreshCadence,
-  params: RunwayParams,
-  ctx: ClientContext,
-): RefreshPlan {
+export function refreshLots(cadence: RefreshCadence, params: RunwayParams, ctx: ClientContext): RefreshPlan {
   checkRunwayParams(params);
   const start = sessionYear(params);
   const plan: RefreshPlan = {
@@ -91,10 +85,10 @@ export function refreshLots(
     unmodelledGrantsFrom: Math.max(start + 1, start + params.horizonYears - 5),
     grantsRoundedToZero: [],
   };
-  if (input.annualGrantValueEur === 0) return { ...plan, unmodelledGrantsFrom: null };
+  if (params.refresh.annualGrantValueEur === 0) return { ...plan, unmodelledGrantsFrom: null };
   const lastModelled = start + params.horizonYears - 6;
   for (let grantYear = start + 1; grantYear <= lastModelled; grantYear++) {
-    const sold = refreshTranches(grantYear, input, cadence, params, ctx).filter(({ lot }) => lot.shares > 0);
+    const sold = refreshTranches(grantYear, cadence, params, ctx).filter(({ lot }) => lot.shares > 0);
     plan.modelledGrants.push(grantYear);
     if (sold.length === 0) plan.grantsRoundedToZero.push(grantYear);
     plan.lots.push(...sold);

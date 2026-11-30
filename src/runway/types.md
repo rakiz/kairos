@@ -10,3 +10,5 @@ Pure types of the runway module (runway design §3.1, wave 1 subset).
 - `LedgerEntry`: display-only holdings of a lot, projected sales per year.
 - `SaleTranche`: one projected sale with its reason (`perTypePolicy`, `waiting`, `refreshWindow`, `cap`, `sellable`).
 - `StrategyCalendar`, `RefreshPlan`: outputs of `buildSchedule` and `refreshLots`.
+- `D19YearDisplay`, `StrategyYear`, `StrategyResult`: the outputs of `d19YearDisplay` and `projectStrategy` (runway design §3.1), wave 2.
+- `RunwayError`: a FATAL result (no projection, message from the engine); `isRunwayError` tells it from a `StrategyResult`.

@@ -4,3 +4,5 @@ Wave-1 refresh cases of the runway design §9.2: RW-27 (cadence shape), RW-6 (59
 
 - Acquisition gains are read through `simulatePlan` (`acquisitionGain` per year), not recomputed by hand.
 - The cadence comes from `runwayDefaultsOf` (the bundled JSON block).
+
+- The refresh input is read from `params.refresh` (single source): `refreshTranches(grantYear, cadence, params, ctx)` and `refreshLots(cadence, params, ctx)` take no separate `RefreshInput` argument (D4).

@@ -5,6 +5,8 @@ import { input, pfu, resolve, RULES } from "../engine/fixtures";
 import { performanceBudgetLeft } from "../engine/cession";
 import { recordSale } from "./ledger";
 import { buildSchedule, targetRoomFor } from "./schedule";
+import { refreshLots, refreshTranches } from "./refresh";
+import { runwayDefaultsOf } from "../config/resolveRules";
 import type { RsuLot } from "../types/domain";
 import type { EngineLot, RunwayParams, SaleTranche, Strategy } from "./types";
 import { dossierEspp, dossierRsu, rwCtx, rwParams, salesOf } from "./__fixtures__/rwFixtures";
@@ -126,12 +128,33 @@ describe("per-type policy (RW-13, RW-23)", () => {
     expect(tranches.find((tranche) => tranche.lotId === "Q" && tranche.year === 2026)?.shares).toBe(1500);
   });
 
+  it("D1: a per-type sale is recorded before the qualified greedy and leaves the room untouched", () => {
+    const { tranches } = run([QUALIFIED_2000, espp], rwParams({ horizonYears: 1, waitYears: 0 }));
+    expect(tranches.map((tranche) => [tranche.lotId, tranche.shares, tranche.reason])).toEqual([
+      ["E", 1000, "perTypePolicy"],
+      ["Q", 1500, "cap"],
+    ]);
+  });
+
   it("RW-23 (B1): the ESPP sells in 2026 while the qualified lot waits to 2029", () => {
     const { tranches } = run([QUALIFIED_2000, espp], rwParams(), "waitLiquidateAll");
     expect(tranches.map((tranche) => [tranche.lotId, tranche.year, tranche.reason])).toEqual([
       ["E", 2026, "perTypePolicy"],
       ["Q", 2029, "waiting"],
     ]);
+  });
+});
+
+describe("reason refreshWindow (D7)", () => {
+  it("a refresh tranche sold in the last horizon year is labelled refreshWindow, the others are not", () => {
+    const refresh = { annualGrantValueEur: 120000, referencePricePerShare: 200 };
+    const params = rwParams({ refresh });
+    const { lots } = refreshLots(runwayDefaultsOf(RULES).refreshCadence, params, ctx);
+    const { tranches } = buildSchedule(lots, params, RULES, ctx, "regular");
+    const lastYear = tranches.filter((tranche) => tranche.year === 2035);
+    expect(lastYear.length).toBeGreaterThan(0);
+    expect(lastYear.every((tranche) => tranche.reason === "refreshWindow")).toBe(true);
+    expect(tranches.filter((tranche) => tranche.year < 2035).some((tranche) => tranche.reason === "refreshWindow")).toBe(false);
   });
 });
 
@@ -165,13 +188,22 @@ describe("invariants (RW-15, RW-16, RW-18)", () => {
   });
 });
 
-describe("RW-18b: a tranche sold above its vest price", () => {
-  it("the acquisition gain is shares x vest, the D19 gain is shares x (sale - vest)", () => {
-    const lot = dossierRsu({ id: "R", shares: 100, vestPricePerShare: 200, currentPricePerShare: 220, vestDate: "2028-06-15", availableFromDate: "2029-06-15" });
-    const { tranches } = run([lot]);
-    expect(tranches).toEqual([expect.objectContaining({ year: 2029, shares: 100, reason: "sellable" })]);
-    expect(qualifiedBase(lot.lot as RsuLot, 100, 220, RULES)).toBeCloseTo(20000, 2);
-    expect(capitalGainOnSale(lot.lot, 100, 220, RULES)).toBeCloseTo(2000, 2);
+describe("RW-18b: a refresh tranche sold above its vest price (D9)", () => {
+  // The tranche is the cliff of grant 2027 as refreshTranches builds it: 30 000 at 200 = 150 shares, vest 2028-06-15.
+  const params = rwParams({ refresh: { annualGrantValueEur: 120000, referencePricePerShare: 200 } });
+  const cliff = refreshTranches(2027, runwayDefaultsOf(RULES).refreshCadence, params, ctx)[0];
+  const sold220: EngineLot = { ...cliff, lot: { ...cliff.lot, currentPricePerShare: 220 } };
+
+  it("the tranche is sellable 2029-06-15 and sells whole", () => {
+    expect(cliff.lot).toMatchObject({ shares: 150, vestDate: "2028-06-15", availableFromDate: "2029-06-15" });
+    const { tranches } = run([sold220], params);
+    expect(tranches).toEqual([expect.objectContaining({ year: 2029, shares: 150, reason: "sellable" })]);
+  });
+
+  it("the acquisition gain is shares x vest (30 000), the D19 gain is shares x (sale - vest) (3 000)", () => {
+    const lot = sold220.lot as RsuLot;
+    expect(qualifiedBase(lot, 150, 220, RULES)).toBeCloseTo(30000, 2);
+    expect(capitalGainOnSale(lot, 150, 220, RULES)).toBeCloseTo(3000, 2);
   });
 });
 

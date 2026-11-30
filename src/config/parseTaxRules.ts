@@ -184,6 +184,8 @@ export const BUILTIN_RUNWAY_DEFAULTS: RunwayDefaults = {
 const MAX_QUARTERLY_TRANCHES = 60;
 // Twenty years: keeps the calendar arithmetic of a refresh far from the date range limits.
 const MAX_MONTHS = 240;
+// A sale-delay bound of one leap year: the sellable restriction is at most 366 days.
+const MAX_SELLABLE_DAYS = 366;
 const CADENCE_KEYS = [
   "grantMonthDay", "cliffMonths", "cliffFraction", "quarterlyTranches", "quarterlyMonths", "sellableDays",
 ] as const;
@@ -194,11 +196,13 @@ function pick(obj: Obj, key: string, fallback: unknown): unknown {
   return key in obj ? obj[key] : fallback;
 }
 
+// 02-29 exists in leap years only: a recurring grant date must fall on every year of the window.
 function parseGrantMonthDay(value: unknown, path: string): string {
   const text = asString(value, path);
   if (!/^\d{2}-\d{2}$/.test(text) || !isIsoDate(`2000-${text}`)) {
     throw new TaxRulesError(path, "expected a month-day MM-DD");
   }
+  if (text === "02-29") throw new TaxRulesError(path, "02-29 is not a date in every year; use 02-28 or 03-01");
   return text;
 }
 
@@ -233,6 +237,7 @@ function parseRefreshCadence(value: unknown, path: string): RefreshCadence {
     }),
     sellableDays: asNumber(pick(obj, "sellableDays", base.sellableDays), at("sellableDays"), {
       min: 0,
+      max: MAX_SELLABLE_DAYS,
       integer: true,
     }),
   };
