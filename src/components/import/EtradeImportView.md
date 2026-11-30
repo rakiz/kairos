@@ -5,6 +5,8 @@ format), the chosen snapshot and the horizon date (UI state, default today at ru
 (`defaultRoles` overridden by the user), the snapshot identities (`holdingIdentities`) and the mapper input
 (`inputFrom`), then runs the pure mapper when a G&L and a benefit view are assigned and the horizon is a valid date.
 
+Takes the App's FX store as the required `fx` prop (the preview converts with `fx.todayIso` as its day, passed on to `LotsTable`).
+
 Part B mount point: the `completionSlot` prop receives `{ result, horizonDate }` and renders inside
 `data-slot="completion"`. Nothing is committed here. App.tsx mounts it on the Import tab (App.tsx:81-92), with `ImportCompletion` as the slot.
 

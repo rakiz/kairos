@@ -307,7 +307,7 @@ ClientContext (`domain.ts`), the seven manual fields of the completion form: `fi
    Optional (`manual-optional`, not blocking): `holder` per lot, `ageDate`, `plannedSaleYear`, the declared-absent D19 fields. The seven ClientContext fields are required before any simulation, not before commit.
 8. Commit enabled when every blocking field of item 7 is set and every failing check is acknowledged. USD lots commit with the flag visible (Q5, R2-B6).
 
-Privacy notice on the drop zone (French): « Les fichiers restent dans votre navigateur. Aucune donnée n'est envoyée. » The importer makes no network call.
+Privacy notice on the drop zone (French, `PRIVACY_NOTICE`, amended by FX design §6 Deliverable 3): « Les fichiers restent dans votre navigateur. La conversion FX des prix affichés envoie seulement la paire de devises et les dates (ni montant ni identité) à frankfurter.dev. » SUPERSEDED for the network statement, which previously read "The importer makes no network call": reading the files makes no network call, but the preview's displayed-price conversion does (SUPERSEDED, kept for the record; the surface is recorded once, in `docs/design-fx-rates.md` §14).
 
 ## 8. Arbitrations (closed) and open items
 

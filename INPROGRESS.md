@@ -8,10 +8,14 @@
 
 ## Current task
 
-Next: **Phase 2 — import CSV générique** (TODO.md:44, avec l'export/import
-.json local) ou **FX livrable 3** (TODO.md:46bis — conversion de l'aperçu
-d'import E*TRADE, petite tâche tracée par la wave 4). Au choix de
-l'utilisateur.
+**UX Import : onglets dans l'ordre du flux + un champ par fichier** (demande
+utilisateur 2026-11-29 ; sortie de la wave FX — l'import CSV générique est
+gardé pour la fin). Périmètre posé : onglets `Import → Diagnostic → Runway →
+Comparateur → Scénarios`, onglet par défaut = **Import**, bouton cas type sur
+le même écran (« Import real data, or fake it ») ; à la place de la drop zone
+générale : 2 champs requis (G&L étendu, Historique des avantages) + 1 champ
+snapshot Holding (1 ou 2 fichiers), le recogniseur valide le contenu de chaque
+champ (rejet visible). Version générique CSV : plus tard.
 
 ## Budget
 
@@ -20,12 +24,22 @@ spent: $0 (from the usage ledger; orchestrator-updated)
 
 ## Steps
 
-- [ ] (à écrire au démarrage de la tâche — design step d'abord)
+- [ ] Design (rouvert par l'interjection — standard, pas de nouveau contrat) :
+  écran Import = champs par fichier (rôles `gl`/`benefit` requis, snapshot
+  1-ou-2 fichiers) + bouton cas type ; App = ordre des onglets + défaut ;
+  réutilisation FileIngest/recognise (la validation de contenu reste la
+  source de vérité) ; ce qui arrive à PRIVACY_NOTICE et aux tests existants.
+- [ ] (étapes suivantes quand le design converge)
 
 ## Delegations
 
 ## Decision log
 
+- FX livrable 3 close (2026-11-29) : 464 tests (38 fichiers). Contrat
+  docs/design-fx-rates.md rev 6 §6/§14 étendu ; DESIGNS.md entrée dédiée.
+  Interjection utilisateur en fin de D3 (avant commit) : onglets réordonnés
+  + champ par fichier → nouvelle tâche ouverte ci-dessus ; l'import CSV
+  générique gardé pour la fin. Arbitrage séquencement : finir D3 puis UX.
 - Wave 4 close (2026-11-29) : commit c883080 (livrable 1 cœur FX) + commit de
   clôture (livrable 2 câblage + TODO/CHANGELOG/DESIGNS). Contrat :
   docs/design-fx-rates.md rev 6 (DESIGNS.md entrée wave 4). 454 tests

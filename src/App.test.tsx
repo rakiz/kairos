@@ -15,7 +15,7 @@ describe("App", () => {
   it("mounts the import view on the Import tab", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    expect(screen.getByText("Les fichiers restent dans votre navigateur. Aucune donnée n'est envoyée.")).toBeInTheDocument();
+    expect(screen.getByText("Les fichiers restent dans votre navigateur. La conversion FX des prix affichés envoie seulement la paire de devises et les dates (ni montant ni identité) à frankfurter.dev.")).toBeInTheDocument();
   });
 
   it("shows the empty dossier with the demo action by default", () => {

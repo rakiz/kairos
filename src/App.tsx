@@ -97,6 +97,7 @@ export default function App({ todayIso }: { todayIso?: string } = {}) {
           ) : activeTab === "Import" ? (
             <section className="col-span-12">
               <EtradeImportView
+                fx={fx}
                 completionSlot={(state) => (
                   <ImportCompletion
                     result={state.result}

@@ -4,13 +4,19 @@ import type { EtradeImportResult, Tracked } from "../../io/etrade";
 import type { SheetRecognition } from "../../io/recognise";
 import { buildXlsx, benefitEsppSheet, benefitRestrictedSheet, glExpandedSheet, layoutSheet, type LayoutRow } from "../../io/__fixtures__/xlsxWriter";
 import EtradeImportView from "./EtradeImportView";
+import { createFxStore } from "../../fx/store";
 import TrackedCell from "./TrackedCell";
 import HeaderMapping from "./HeaderMapping";
 import SnapshotSelector from "./SnapshotSelector";
 import ChecksReport from "./ChecksReport";
 
 // Every value below is fabricated.
-const PRIVACY = "Les fichiers restent dans votre navigateur. Aucune donnée n'est envoyée.";
+const PRIVACY = "Les fichiers restent dans votre navigateur. La conversion FX des prix affichés envoie seulement la paire de devises et les dates (ni montant ni identité) à frankfurter.dev.";
+
+// The preview's FX store: a fetch that never settles, so the displayed cells stay pending and no request leaves the test.
+function previewFx() {
+  return createFxStore({ todayIso: "2026-11-30", fetch: vi.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch });
+}
 
 function tracked<T>(value: T | null, status: Tracked<T>["status"], source = "fabricated source", proposal: T | null = null): Tracked<T> {
   return { value, proposal, status, source };
@@ -107,7 +113,7 @@ describe("EtradeImportView (happy path, fabricated workbooks)", () => {
   }
 
   it("shows the privacy notice, classifies the dropped files and renders the USD lots", async () => {
-    render(<EtradeImportView />);
+    render(<EtradeImportView fx={previewFx()} />);
     expect(screen.getByText(PRIVACY)).toBeInTheDocument();
     const input = screen.getByLabelText("Choisir des fichiers", { selector: "input" }) as HTMLInputElement;
     const files = [await fileOf("export-gl.xlsx", [glExpandedSheet([])]), await fileOf("export-rs.xlsx", [benefitEsppSheet([]), benefitRestrictedSheet(RS_ROWS)])];
@@ -119,7 +125,7 @@ describe("EtradeImportView (happy path, fabricated workbooks)", () => {
   });
 
   it("asks for the view of an unknown file and accepts the user's choice", async () => {
-    render(<EtradeImportView />);
+    render(<EtradeImportView fx={previewFx()} />);
     const input = screen.getByLabelText("Choisir des fichiers", { selector: "input" }) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [await fileOf("mystery.xlsx", [layoutSheet("Notes", ["Note"], [{ Note: "free" }])])] } });
     expect(await screen.findByText(/Format non reconnu/)).toBeInTheDocument();

@@ -2,7 +2,7 @@
 
 French copy and the file-to-input pipeline of the E*TRADE import view (§7.4 steps 1 to 6). Pure.
 
-- `PRIVACY_NOTICE`: the drop-zone notice, verbatim (French).
+- `PRIVACY_NOTICE`: the drop-zone notice, verbatim (French). It announces the FX GET surface: the files stay in the browser, and the displayed-price FX conversion sends only the currency pair and the dates (no amount, no identity) to frankfurter.dev.
 - `VIEW_LABEL`, `STATUS_LABEL`, `XLSX_ERROR_LABEL`: the French copy of view slots, field statuses and reader error kinds.
 - `DERIVED_STATUSES`: the statuses whose source is revealed on focus (§7.4 step 4).
 - `IngestedFile`: one dropped file, read or failed (id assigned by the view).

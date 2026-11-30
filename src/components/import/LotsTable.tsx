@@ -1,11 +1,17 @@
+import type { ReactNode } from "react";
 import type { EtradeImportResult, ParsedEsppLot, ParsedRsuLot } from "../../io/etrade";
 import { assembleEtradeImport, nonSimulableLots } from "../../io/assemble";
 import { RULES } from "../../data/defaults";
+import { useFxRates } from "../../hooks/useFxRates";
+import type { FxStore } from "../../fx/store";
 import Amount from "../Amount";
 import TrackedCell from "./TrackedCell";
+import UsdFigure, { UsdProposal } from "./UsdFigure";
+import { importPairs } from "./importFx";
 
 interface LotsTableProps {
   result: EtradeImportResult;
+  fx: FxStore;
 }
 
 const HEAD = "border-b border-hair pb-2 text-left font-sans text-label font-semibold tracking-[0.12em] uppercase text-ink-muted";
@@ -13,7 +19,7 @@ const CELL = "border-b border-hair py-3.5 align-top font-serif text-table text-i
 const NUM = "tabular text-right";
 const NOTE = "mt-1 font-serif text-note italic text-ink-muted";
 
-function rsuRow(lot: ParsedRsuLot) {
+function rsuRow(lot: ParsedRsuLot, fx: FxStore) {
   return (
     <tr key={`${lot.grantNumber}:${lot.vestDate}`}>
       <td className={CELL}>
@@ -22,14 +28,14 @@ function rsuRow(lot: ParsedRsuLot) {
       </td>
       <td className={`${CELL} ${NUM}`}>{lot.shares}</td>
       <td className={`${CELL} ${NUM}`}>{lot.soldBeforeHorizon}</td>
-      <td className={`${CELL} ${NUM}`}><TrackedCell field={lot.vestPricePerShare} format={(value) => <Amount value={value} unit="USD" fractionDigits={2} />} /></td>
+      <td className={`${CELL} ${NUM}`}><TrackedCell field={lot.vestPricePerShare} formatProposal={(value) => <UsdProposal value={value} />} format={(value) => <UsdFigure value={value} date={lot.vestDate} fx={fx} />} /></td>
       <td className={CELL}><TrackedCell field={lot.sellableFromDate} format={(value) => <Amount iso={value} />} /></td>
-      <td className={`${CELL} ${NUM}`}><TrackedCell field={lot.currentPricePerShare} format={(value) => <Amount value={value} unit="USD" fractionDigits={2} />} /></td>
+      <td className={`${CELL} ${NUM}`}><TrackedCell field={lot.currentPricePerShare} formatProposal={(value) => <UsdProposal value={value} />} format={(value) => <UsdFigure value={value} date={fx.todayIso} fx={fx} />} /></td>
     </tr>
   );
 }
 
-function esppRow(lot: ParsedEsppLot) {
+function esppRow(lot: ParsedEsppLot, fx: FxStore) {
   return (
     <tr key={lot.purchaseDate}>
       <td className={CELL}>
@@ -38,7 +44,7 @@ function esppRow(lot: ParsedEsppLot) {
       </td>
       <td className={`${CELL} ${NUM}`}>{lot.shares}</td>
       <td className={`${CELL} ${NUM}`}>{lot.soldBeforeHorizon}</td>
-      <td className={`${CELL} ${NUM}`}><TrackedCell field={lot.marketValueAtPurchasePerShare} format={(value) => <Amount value={value} unit="USD" fractionDigits={2} />} /></td>
+      <td className={`${CELL} ${NUM}`}><TrackedCell field={lot.marketValueAtPurchasePerShare} formatProposal={(value) => <UsdProposal value={value} />} format={(value) => <UsdFigure value={value} date={lot.purchaseDate} fx={fx} />} /></td>
       <td className={CELL}><TrackedCell field={lot.sellableFromDate} format={(value) => <Amount iso={value} />} /></td>
       <td className={CELL}>—</td>
     </tr>
@@ -46,9 +52,10 @@ function esppRow(lot: ParsedEsppLot) {
 }
 
 // Parsed lots (§7.4 step 4). Every imported lot is USD (Q5): flagged, and not simulable until converted (B6).
-export default function LotsTable({ result }: LotsTableProps) {
+export default function LotsTable({ result, fx }: LotsTableProps) {
+  useFxRates(fx, importPairs(result, fx.todayIso), { basis: fx.basis });
   const refused = new Set(nonSimulableLots(assembleEtradeImport(result, {}, RULES).lots.map((entry) => entry.lot)));
-  const rows = [...result.rsuLots.map(rsuRow), ...result.esppLots.map(esppRow)];
+  const rows: ReactNode[] = [...result.rsuLots.map((lot) => rsuRow(lot, fx)), ...result.esppLots.map((lot) => esppRow(lot, fx))];
   return (
     <div>
       <table className="w-full border-collapse">

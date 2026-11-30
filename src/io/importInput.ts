@@ -5,7 +5,7 @@ import { recogniseFile, type FileRecognition, type ViewSlot } from "./recognise"
 import type { EtradeInput, FieldStatus } from "./etrade";
 import type { XlsxWorkbook } from "./xlsx";
 
-export const PRIVACY_NOTICE = "Les fichiers restent dans votre navigateur. Aucune donnée n'est envoyée.";
+export const PRIVACY_NOTICE = "Les fichiers restent dans votre navigateur. La conversion FX des prix affichés envoie seulement la paire de devises et les dates (ni montant ni identité) à frankfurter.dev.";
 
 export interface IngestedFile {
   id: number;

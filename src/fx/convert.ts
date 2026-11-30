@@ -1,7 +1,7 @@
 import type { Lot } from "../types/domain";
 import { requiredRateDates } from "./pairs";
 import type { FxLookup } from "./store";
-import type { FxRate } from "./types";
+import type { FxErrorKind, FxRate } from "./types";
 
 export type ReportedStatus = "converted" | "pending" | "excluded";
 
@@ -91,4 +91,26 @@ export function toReportedLot(lot: Lot, lookup: FxLookupFn, todayIso: string): R
     original: { currency: lot.currency, fx: [...byDate.values()] },
     reason: null,
   };
+}
+
+export interface AmountConversion {
+  status: ReportedStatus;
+  eur: number | null;
+  fx: FxRate | null;
+  reason: string | null;
+}
+
+function unavailableReason(kind: FxErrorKind): string {
+  if (kind === "cache-conflict") return REASON_CONFLICT;
+  if (kind === "future-date") return REASON_FUTURE_DATE;
+  return REASON_UNAVAILABLE;
+}
+
+// Pure, primitive-typed: converts one displayed amount at the rate of its own date. A pending or excluded
+// amount carries no figure: a missing rate is never read as 0.
+export function convertAmount(value: number, currency: string, date: string, lookup: FxLookupFn): AmountConversion {
+  const result = lookup(currency, date);
+  if (result.state === "resolved") return { status: "converted", eur: value * result.fx.rate, fx: result.fx, reason: null };
+  if (result.state === "pending") return { status: "pending", eur: null, fx: null, reason: REASON_PENDING };
+  return { status: "excluded", eur: null, fx: null, reason: unavailableReason(result.reason) };
 }

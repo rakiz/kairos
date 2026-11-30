@@ -20,6 +20,15 @@
 
 -->
 
+## FX deliverable 3: import-preview conversion (D11) - 2026-11-29
+
+- **Reference**: TODO.md Phase 2, the traced deliverable-3 line from wave 4 — lane fast (existing reviewed contract `docs/design-fx-rates.md` rev 6 §6/§14), design step = reconciliation against the code that had moved since rev 6.
+- **Design as implemented**: the preview converts the PARSED lines it DISPLAYS, never `committedLots` (provably empty pre-completion): pairs only for displayed non-null cells — RSU `vestPricePerShare@vestDate`, RSU `currentPricePerShare@fx.todayIso`, ESPP `marketValueAtPurchasePerShare@purchaseDate`; `offeringStartFmv`/D19 budget not displayed → not converted; future dates surface the typed `future-date` reason. New `src/components/import/importFx.ts` (pair builder, io types + fx allowed) + `UsdFigure.tsx` (converted → EUR + retained imported-USD note (R17) + rate legend with effective/requested dates, provisional « dernier taux publié », manual never labelled BCE) + `convertAmount` primitive in `src/fx/convert.ts` (scalar types only — no io type crosses); `TrackedCell` gains `formatProposal`: an UNACCEPTED manual proposal is raw USD + « proposition non validée », never a EUR figure; `fx` prop required App→EtradeImportView→LotsTable, basis from the store (built from `RULESETS[0].fxRateBasis`); `PRIVACY_NOTICE` amended (files stay local; the FX conversion sends the currency pair + dates, no amount, no identity); `nonSimulableLots` guard + label kept (simulation still unwired); §14 record extended to the preview.
+- **Acceptance criteria**: 464/464 tests (38 files); exact fetched-key list asserted (`USD|2025-02-01`, `USD|2025-06-30`, `USD|2026-11-30`); ESPP branch exercised; proposal path locked (raw shown, no EUR, no pair); legend variants asserted; fx→io boundary asserted (reverse check added); tsc/build clean; companions complete (2 new + 7 refreshed).
+- **Direction changes**: null cells read « à saisir » rather than « en attente » (§6 pt.2: a null value yields no pair and no figure — closer to the contract than the brief's wording); superseded privacy claims in both design docs annotated SUPERSEDED with a §14 pointer (the reviewer caught the two contracts contradicting the shipped reality).
+- **Rejected alternatives**: routing proposals through `UsdFigure` (a proposal is not data until accepted — r1 finding); converting `committedLots` (empty pre-completion, N1); a drop-everything general drop zone as the only entry (user decision: per-file fields come with the next UX task).
+- **SPEC pointers**: SPEC.md D11; docs/design-fx-rates.md §6 (Deliverable 3), §14; ANTI_PATTERNS #22, #14.
+
 ## Phase 2 wave 4: FX rates (D11) - 2026-11-29
 
 - **Reference**: TODO.md Phase 2, task "FX rates via frankfurter…" — one wave, architectural class (first network call + first localStorage of the app), rigorous lane; user chose FX before the generic CSV import.

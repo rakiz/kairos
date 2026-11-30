@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EsppLot, Lot, RsuLot } from "../types/domain";
 import { requiredRateDates } from "./pairs";
-import { type FxLookupFn, REASON_CONFLICT, REASON_D19_AMOUNT, REASON_D19_BUDGET, REASON_PENDING, REASON_UNAVAILABLE, toReportedLot } from "./convert";
+import { type FxLookupFn, REASON_CONFLICT, REASON_D19_AMOUNT, REASON_D19_BUDGET, REASON_PENDING, REASON_UNAVAILABLE, convertAmount, toReportedLot } from "./convert";
 import type { FxLookup } from "./store";
 import type { FxRate } from "./types";
 
@@ -198,5 +198,22 @@ describe("toReportedLot", () => {
       if (ESPP_MONEY[field] === "nulled") expect(eur.offeringStartFmv).toBeNull();
     }
     expect(eur.performanceBudgetConsumed ?? 0).toBe(0);
+  });
+});
+
+describe("convertAmount (import preview primitive)", () => {
+  const rate: FxRate = { currency: "USD", rate: 0.5, requestedDate: VEST, effectiveDate: VEST, basis: "spotAtDate", source: "ecb", provenance: "fetched", provisional: false };
+
+  it("converts a resolved amount at the rate it was looked up with", () => {
+    expect(convertAmount(70, "USD", VEST, () => ({ state: "resolved", fx: rate }))).toEqual({ status: "converted", eur: 35, fx: rate, reason: null });
+  });
+
+  it("gives pending with no figure while the rate is not known", () => {
+    expect(convertAmount(70, "USD", VEST, () => ({ state: "pending" }))).toEqual({ status: "pending", eur: null, fx: null, reason: REASON_PENDING });
+  });
+
+  it("gives excluded with its reason and no figure for a future date", () => {
+    const result = convertAmount(70, "USD", "2099-01-01", () => ({ state: "unavailable", reason: "future-date" }));
+    expect(result).toMatchObject({ status: "excluded", eur: null, fx: null, reason: "date future : taux non publié" });
   });
 });

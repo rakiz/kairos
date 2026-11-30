@@ -1,4 +1,4 @@
-// RULE-DEVIATION: R4 - the EtradeImportView function is ~77 lines (lines 35-111, the pipeline state and its wiring stay in one place; every
+// RULE-DEVIATION: R4 - the EtradeImportView function is ~77 lines (lines 38-114, the pipeline state and its wiring stay in one place; every
 // rendered block is a sub-component of this folder.
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { mapEtradeWorkbooks, holdingIdentities, type EtradeImportResult } from "../../io/etrade";
@@ -12,6 +12,7 @@ import ImportReport from "./ImportReport";
 import SnapshotSelector from "./SnapshotSelector";
 import LotsTable from "./LotsTable";
 import ChecksReport from "./ChecksReport";
+import type { FxStore } from "../../fx/store";
 
 export interface CompletionState {
   result: EtradeImportResult;
@@ -23,6 +24,8 @@ export interface CompletionState {
 }
 
 interface EtradeImportViewProps {
+  // The App's FX store: the preview converts its displayed USD cells with it (the day is fx.todayIso).
+  fx: FxStore;
   // Mount point of part B (completion form and commit gate, §7.4 steps 7-8). Receives the mapper result.
   completionSlot?: (state: CompletionState) => ReactNode;
 }
@@ -32,7 +35,7 @@ const INPUT = "mt-1 border-0 border-b border-ink bg-transparent px-0 py-1.5 font
 
 // Import pipeline (§7.4 steps 1-6): files are read in the browser, recognised by header signature, mapped by the
 // pure mapper, and reported. The mapper runs on every change; nothing is committed here (part B).
-export default function EtradeImportView({ completionSlot }: EtradeImportViewProps) {
+export default function EtradeImportView({ fx, completionSlot }: EtradeImportViewProps) {
   const [files, setFiles] = useState<IngestedFile[]>([]);
   const [manualRoles, setManualRoles] = useState<Record<number, ViewSlot | null>>({});
   const [overrides, setOverrides] = useState<Record<string, string>>({});
@@ -98,7 +101,7 @@ export default function EtradeImportView({ completionSlot }: EtradeImportViewPro
           <SnapshotSelector identities={identities} chosen={snapshot} conflicts={result.conflicts} onChoose={setChosenSnapshot} />
           <div className="mt-8 border-t border-ink pt-4">
             <p className={KICKER}>Lots importés</p>
-            <LotsTable result={result} />
+            <LotsTable result={result} fx={fx} />
           </div>
           <ChecksReport result={result} />
           <div data-slot="completion" className="mt-8">

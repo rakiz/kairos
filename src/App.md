@@ -15,4 +15,4 @@ Layout, top to bottom:
   - Other tabs: title = tab name (h2), one italic line « Module X — Phase suivante ».
 
 The other three tabs (Runway, Comparateur, Scénarios) are placeholders until their waves. The state is not persisted (wave 4).
-attempt 9.5: tabs are Diagnostic, Import, Runway, Comparateur, Scénarios. Import mounts `EtradeImportView` with `ImportCompletion` as the completion slot, wired to the same `usePortfolio` as Diagnostic.
+attempt 9.5: tabs are Diagnostic, Import, Runway, Comparateur, Scénarios. Import mounts `EtradeImportView` with `fx={fx}` (the import preview converts its displayed USD cells) and `ImportCompletion` as the completion slot, wired to the same `usePortfolio` as Diagnostic.
