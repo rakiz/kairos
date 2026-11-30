@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { RULES } from "../data/defaults";
 import type { RsuLot } from "../types/domain";
 import type { EtradeImportResult, ParsedEsppLot, ParsedRsuLot, Tracked } from "./etrade";
+import { cleanDossierResult } from "./__fixtures__/cleanDossier";
+import { countHypotheses } from "./hypotheses";
 import {
   assembleEtradeImport,
   canCommit,
@@ -69,6 +71,19 @@ const assemble = (mapped: EtradeImportResult, manual: ManualInputs) => assembleE
 function priced(shares: number, saleDate: string, price: number, lotKey = "G-100:2024-03-01") {
   return { lotKey, saleDate, shares, salePricePerShare: tracked(price) };
 }
+
+// The notices of the defaults (design-import-completion-ux §5.3), quoted here so the copy is pinned.
+const NOTICE = {
+  qualification: "Qualification non connue : attribution traitée comme non qualifiée (hypothèse fiscale). Modifiable.",
+  vestProposal: "prix proposé = valeur comptable actuelle, pas un prix de vest ; base de calcul fiscale. Modifiable.",
+  vestFallback: "Aucun prix de vest dans les fichiers : valeur comptable actuelle appliquée (hypothèse fiscale). Modifiable.",
+  capitalGains: "Plus-values en capital non calculées par l'import : 0 proposé, sans effet sur la simulation actuelle. Modifiable.",
+  residualSale: "Prix de vente futur = valeur comptable actuelle, pas un prix de vente attendu (hypothèse fiscale). Modifiable.",
+  sellable: "Disponible à partir du : date d'acquisition proposée, sous hypothèse sans blackout — modifiable.",
+  grantDate: "Date d'attribution non trouvée : première date d'acquisition proposée.",
+  discount: "Rabais ESPP supposé soumis à la paie (hypothèse fiscale). Modifiable.",
+};
+
 describe("assembleEtradeImport: values", () => {
   it("builds RSU and ESPP lots with the §7.2 identities and fields", () => {
     const assembled = assemble(result(), COMPLETE_MANUAL);
@@ -126,61 +141,128 @@ describe("assembleEtradeImport: values", () => {
     expect(assembled.sales).toEqual([
       { lotId: "G-100:2024-03-01", saleDate: "2026-05-10", shares: 10, salePricePerShare: 25 },
     ]);
-    expect(assembled.realizedGains).toEqual([
-      { year: 2025, qualifiedGain: 500, capitalGains: 0, complete: true, acknowledged: false },
-    ]);
+    expect(assembled.realizedGains[0]).toMatchObject({ year: 2025, qualifiedGain: 500, capitalGains: 0, complete: true, acknowledged: false });
+    // The year was answered by the user: it carries no hypothesis of its own.
+    expect(assembled.realizedGains[0].hypotheses).toEqual([]);
     expect(canCommit(assembled)).toBe(true);
   });
 });
 
-describe("assembleEtradeImport: blocking gaps", () => {
-  it("blocks on isQualified per grant until set", () => {
+describe("assembleEtradeImport: defaults (design-import-completion-ux §4)", () => {
+  it("treats an unanswered grant as not qualified, with one fiscal entry per grant", () => {
     const assembled = assemble(result(), {});
-    expect(assembled.pending).toContainEqual({ subject: "G-100:2024-03-01", field: "isQualified", blocking: true });
-    expect(canCommit(assembled)).toBe(false);
+    expect(assembled.lots[0].lot).toMatchObject({ isQualified: false });
+    expect(assembled.hypotheses.filter((entry) => entry.field === "isQualified")).toEqual([
+      { subject: "G-100", field: "isQualified", kind: "hypothese", fiscal: true, notice: NOTICE.qualification },
+    ]);
+    expect(canCommit(assembled)).toBe(true);
   });
 
-  it("blocks an unvested vest price until the proposal is accepted or edited", () => {
-    const unvested = rsu({
-      status: "unvested",
-      vestPricePerShare: tracked(null, "manual-required", 19),
-      currentPricePerShare: tracked(19, "derived"),
+  it("applies the mapper's proposal to an unvested vest price, and the user's value wins", () => {
+    const unvested = rsu({ status: "unvested", vestPricePerShare: tracked(null, "manual-required", 19), currentPricePerShare: tracked(19, "derived") });
+    const applied = assemble(result({ rsuLots: [unvested], esppLots: [] }), COMPLETE_MANUAL);
+    expect(applied.lots[0].lot).toMatchObject({ status: "unvested", vestPricePerShare: 19 });
+    expect(applied.hypotheses).toContainEqual({
+      subject: "G-100:2024-03-01", field: "vestPricePerShare", kind: "propose", fiscal: true, notice: NOTICE.vestProposal,
     });
-    const blocked = assemble(result({ rsuLots: [unvested], esppLots: [] }), COMPLETE_MANUAL);
-    expect(blocked.pending).toContainEqual({ subject: "G-100:2024-03-01", field: "vestPricePerShare", blocking: true });
-    const accepted = assemble(result({ rsuLots: [unvested], esppLots: [] }), {
-      ...COMPLETE_MANUAL,
-      vestPriceByLot: { "G-100:2024-03-01": 19 },
-    });
-    expect(accepted.lots[0].lot).toMatchObject({ status: "unvested", vestPricePerShare: 19 });
-    expect(canCommit(accepted)).toBe(true);
+    expect(canCommit(applied)).toBe(true);
+    const edited = assemble(result({ rsuLots: [unvested], esppLots: [] }), { ...COMPLETE_MANUAL, vestPriceByLot: { "G-100:2024-03-01": 21 } });
+    expect(edited.lots[0].lot).toMatchObject({ vestPricePerShare: 21 });
+    expect(edited.hypotheses.filter((entry) => entry.field === "vestPricePerShare")).toEqual([]);
+    // The user's price wins over the mapper's value.
+    const overMapper = assemble(result({ rsuLots: [rsu()], esppLots: [] }), { ...COMPLETE_MANUAL, vestPriceByLot: { "G-100:2024-03-01": 12 } });
+    expect(overMapper.lots[0].lot).toMatchObject({ vestPricePerShare: 12 });
+    expect(overMapper.hypotheses.filter((entry) => entry.field === "vestPricePerShare")).toEqual([]);
   });
 
-  it("blocks a missing sellable date and accepts it once entered", () => {
+  it("falls back to the account price for a vested lot with no price source, as a fiscal hypothesis", () => {
+    const sourceLess = rsu({ vestPricePerShare: tracked<number>(null, "manual-required") });
+    const assembled = assemble(result({ rsuLots: [sourceLess], esppLots: [] }), COMPLETE_MANUAL);
+    expect(assembled.lots[0].lot).toMatchObject({ vestPricePerShare: 20 });
+    expect(assembled.hypotheses).toContainEqual({
+      subject: "G-100:2024-03-01", field: "vestPricePerShare", kind: "hypothese", fiscal: true, notice: NOTICE.vestFallback,
+    });
+    expect(canCommit(assembled)).toBe(true);
+  });
+
+  it("falls back to the acquisition date when no sellable date is in the files, and the user's date wins", () => {
     const missing = rsu({ sellableFromDate: tracked<string>(null, "manual-required") });
-    const blocked = assemble(result({ rsuLots: [missing], esppLots: [] }), COMPLETE_MANUAL);
-    expect(canCommit(blocked)).toBe(false);
-    const entered = assemble(result({ rsuLots: [missing], esppLots: [] }), {
-      ...COMPLETE_MANUAL,
-      sellableFromByLot: { "G-100:2024-03-01": "2024-04-01" },
+    const defaulted = assemble(result({ rsuLots: [missing], esppLots: [] }), COMPLETE_MANUAL);
+    expect(defaulted.lots[0].lot.availableFromDate).toBe("2024-03-01");
+    expect(defaulted.hypotheses).toContainEqual({
+      subject: "G-100:2024-03-01", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellable,
     });
+    expect(canCommit(defaulted)).toBe(true);
+    const entered = assemble(result({ rsuLots: [missing], esppLots: [] }), { ...COMPLETE_MANUAL, sellableFromByLot: { "G-100:2024-03-01": "2024-04-01" } });
     expect(entered.lots[0].lot.availableFromDate).toBe("2024-04-01");
-    expect(canCommit(entered)).toBe(true);
+    expect(entered.hypotheses.filter((entry) => entry.field === "availableFromDate")).toEqual([]);
+    // The user's date wins over the mapper's, and the mapper's date carries no entry.
+    const overMapper = assemble(result({ rsuLots: [rsu()], esppLots: [] }), { ...COMPLETE_MANUAL, sellableFromByLot: { "G-100:2024-03-01": "2024-04-01" } });
+    expect(overMapper.lots[0].lot.availableFromDate).toBe("2024-04-01");
+    expect(overMapper.hypotheses.filter((entry) => entry.field === "availableFromDate")).toEqual([]);
   });
 
-  it("blocks a post-horizon residual sale with no price", () => {
+  it("prices a sale after the horizon with the account price, as a fiscal hypothesis, and never blocks", () => {
     const sale = { lotKey: "G-100:2024-03-01", saleDate: "2026-09-01", shares: 5, salePricePerShare: tracked<number>(null, "manual-required") };
-    const blocked = assemble(result({ sales: [sale] }), COMPLETE_MANUAL);
-    expect(canCommit(blocked)).toBe(false);
-    const priced = assemble(result({ sales: [sale] }), {
-      ...COMPLETE_MANUAL,
-      residualSalePrice: { "G-100:2024-03-01|2026-09-01": 30 },
+    const applied = assemble(result({ sales: [sale] }), COMPLETE_MANUAL);
+    expect(applied.sales[0].salePricePerShare).toBe(20);
+    expect(applied.hypotheses).toContainEqual({
+      subject: "G-100:2024-03-01|2026-09-01", field: "residualSalePrice", kind: "hypothese", fiscal: true, notice: NOTICE.residualSale,
     });
-    expect(priced.sales[0].salePricePerShare).toBe(30);
-    expect(canCommit(priced)).toBe(true);
+    expect(canCommit(applied)).toBe(true);
+    const entered = assemble(result({ sales: [sale] }), { ...COMPLETE_MANUAL, residualSalePrice: { "G-100:2024-03-01|2026-09-01": 30 } });
+    expect(entered.sales[0].salePricePerShare).toBe(30);
+    expect(entered.hypotheses.filter((entry) => entry.field === "residualSalePrice")).toEqual([]);
   });
 
-  it("blocks an incomplete year until it is acknowledged and given a capital-gains entry", () => {
+  it("defaults the capital gains of a year to 0, as a hypothesis with no fiscal effect", () => {
+    const complete = result({
+      realizedGains: [{ year: 2025, qualifiedGain: tracked(500, "derived"), capitalGains: tracked<number>(null, "manual-required"), complete: true }],
+    });
+    const defaulted = assemble(complete, COMPLETE_MANUAL);
+    expect(defaulted.realizedGains[0]).toMatchObject({ qualifiedGain: 500, capitalGains: 0, complete: true });
+    expect(defaulted.hypotheses).toContainEqual({
+      subject: "2025", field: "capitalGains", kind: "hypothese", fiscal: false, notice: NOTICE.capitalGains,
+    });
+    expect(canCommit(defaulted)).toBe(true);
+    const entered = assemble(complete, { ...COMPLETE_MANUAL, capitalGainsByYear: { 2025: 120 } });
+    expect(entered.realizedGains[0]).toMatchObject({ capitalGains: 120 });
+    expect(entered.hypotheses.filter((entry) => entry.field === "capitalGains")).toEqual([]);
+  });
+
+  it("applies the payroll proposal of an ESPP discount, and the user's answer wins", () => {
+    const proposal = espp({ discountTaxedViaPayroll: tracked<boolean>(null, "manual-required", true) });
+    const applied = assemble(result({ rsuLots: [], esppLots: [proposal] }), {});
+    expect(applied.lots[0].lot).toMatchObject({ discountTaxedViaPayroll: true });
+    expect(applied.hypotheses).toContainEqual({
+      subject: "ESPP:2025-06-30", field: "discountTaxedViaPayroll", kind: "propose", fiscal: true, notice: NOTICE.discount,
+    });
+    expect(canCommit(applied)).toBe(true);
+    const refused = assemble(result({ rsuLots: [], esppLots: [proposal] }), { discountTaxedByLot: { "ESPP:2025-06-30": false } });
+    expect(refused.lots[0].lot).toMatchObject({ discountTaxedViaPayroll: false });
+    expect(refused.hypotheses.filter((entry) => entry.field === "discountTaxedViaPayroll")).toEqual([]);
+    // The user's answer wins over the mapper's value.
+    const overMapper = assemble(result({ rsuLots: [], esppLots: [espp()] }), { discountTaxedByLot: { "ESPP:2025-06-30": false } });
+    expect(overMapper.lots[0].lot).toMatchObject({ discountTaxedViaPayroll: false });
+    expect(overMapper.hypotheses.filter((entry) => entry.field === "discountTaxedViaPayroll")).toEqual([]);
+  });
+
+  it("falls back to the first acquisition date of the grant when no grant date is in the files", () => {
+    const missing = rsu({ grantDate: tracked<string>(null, "manual-required") });
+    const earlier = rsu({ vestDate: "2023-01-01", grantDate: tracked<string>(null, "manual-required") });
+    const defaulted = assemble(result({ rsuLots: [missing, earlier], esppLots: [] }), COMPLETE_MANUAL);
+    const grantDates = defaulted.lots.flatMap((entry) => (entry.lot.kind === "RSU" ? [entry.lot.grantDate] : []));
+    expect(grantDates).toEqual(["2023-01-01", "2023-01-01"]);
+    expect(defaulted.hypotheses.filter((entry) => entry.field === "grantDate")).toEqual([
+      { subject: "G-100:2024-03-01", field: "grantDate", kind: "hypothese", fiscal: false, notice: NOTICE.grantDate },
+      { subject: "G-100:2023-01-01", field: "grantDate", kind: "hypothese", fiscal: false, notice: NOTICE.grantDate },
+    ]);
+    expect(canCommit(defaulted)).toBe(true);
+  });
+});
+
+describe("assembleEtradeImport: blocking gaps", () => {
+  it("blocks an incomplete year until it is acknowledged and given its qualified gain", () => {
     const incomplete = result({
       realizedGains: [
         { year: 2025, qualifiedGain: tracked<number>(null, "manual-required"), capitalGains: tracked<number>(null, "manual-required"), complete: false },
@@ -189,16 +271,48 @@ describe("assembleEtradeImport: blocking gaps", () => {
     expect(canCommit(assemble(incomplete, COMPLETE_MANUAL))).toBe(false);
     const acknowledgedOnly = assemble(incomplete, { ...COMPLETE_MANUAL, acknowledgedYears: [2025] });
     expect(canCommit(acknowledgedOnly)).toBe(false);
-    const withoutQualified = assemble(incomplete, { ...COMPLETE_MANUAL, acknowledgedYears: [2025], capitalGainsByYear: { 2025: 120 } });
-    expect(canCommit(withoutQualified)).toBe(false);
-    const done = assemble(incomplete, {
-      ...COMPLETE_MANUAL,
-      acknowledgedYears: [2025],
-      qualifiedGainByYear: { 2025: 300 },
-      capitalGainsByYear: { 2025: 120 },
-    });
-    expect(done.realizedGains[0]).toMatchObject({ qualifiedGain: 300, capitalGains: 120, complete: false, acknowledged: true });
+    const done = assemble(incomplete, { ...COMPLETE_MANUAL, acknowledgedYears: [2025], qualifiedGainByYear: { 2025: 300 } });
+    expect(done.realizedGains[0]).toMatchObject({ qualifiedGain: 300, capitalGains: 0, complete: false, acknowledged: true });
     expect(canCommit(done)).toBe(true);
+  });
+
+  it("blocks an ESPP purchase price or market value the files do not carry", () => {
+    const blind = espp({ purchasePricePerShare: tracked<number>(null, "manual-required") });
+    const assembled = assemble(result({ rsuLots: [], esppLots: [blind] }), {});
+    expect(assembled.pending).toContainEqual({ subject: "ESPP:2025-06-30", field: "purchasePricePerShare", blocking: true });
+    expect(canCommit(assembled)).toBe(false);
+  });
+
+  it("blocks the payroll taxation of a discount when the files say nothing about it", () => {
+    const silent = espp({ discountTaxedViaPayroll: tracked<boolean>(null, "manual-required", null) });
+    const assembled = assemble(result({ rsuLots: [], esppLots: [silent] }), {});
+    expect(assembled.pending).toContainEqual({ subject: "ESPP:2025-06-30", field: "discountTaxedViaPayroll", blocking: true });
+    expect(assembled.hypotheses.filter((entry) => entry.field === "discountTaxedViaPayroll")).toEqual([]);
+    expect(assembled.lots[0].lot).toMatchObject({ discountTaxedViaPayroll: false });
+    expect(canCommit(assembled)).toBe(false);
+  });
+
+  it("blocks a sale after the horizon when no account price can stand in for its price", () => {
+    const sale = { lotKey: "G-100:2024-03-01", saleDate: "2026-09-01", shares: 5, salePricePerShare: tracked<number>(null, "manual-required") };
+    const priceless = result({ accountPricePerShare: tracked<number>(null, "manual-required"), rsuLots: [], esppLots: [], sales: [sale] });
+    const assembled = assemble(priceless, {});
+    expect(assembled.sales[0].salePricePerShare).toBeNull();
+    expect(assembled.pending).toContainEqual({ subject: "G-100:2024-03-01", field: "residual sale price 2026-09-01", blocking: true });
+    expect(assembled.hypotheses.filter((entry) => entry.field === "residualSalePrice")).toEqual([]);
+    expect(canCommit(assembled)).toBe(false);
+  });
+
+  it("blocks a lot whose snapshot has no price at all, and leaves its vest price without an entry", () => {
+    const sourceLess = rsu({
+      vestPricePerShare: tracked<number>(null, "manual-required"),
+      currentPricePerShare: tracked<number>(null, "manual-required"),
+    });
+    const priceless = result({ accountPricePerShare: tracked<number>(null, "manual-required"), rsuLots: [sourceLess], esppLots: [] });
+    const assembled = assemble(priceless, COMPLETE_MANUAL);
+    expect(assembled.lots[0].lot).toMatchObject({ vestPricePerShare: 0, currentPricePerShare: 0 });
+    expect(assembled.pending).toContainEqual({ subject: "G-100:2024-03-01", field: "currentPricePerShare", blocking: true });
+    expect(assembled.hypotheses.filter((entry) => entry.field === "vestPricePerShare")).toEqual([]);
+    expect(canCommit(assembled)).toBe(false);
   });
 
   it("blocks performanceBudgetConsumed only on the unpriced part of a lot's pre-horizon quantity", () => {
@@ -233,46 +347,74 @@ describe("assembleEtradeImport: blocking gaps", () => {
     expect(canCommit(entered)).toBe(true);
   });
 
-  it("blocks a complete year's capitalGains until entered, even when its qualifiedGain is derived", () => {
-    const complete = result({
-      realizedGains: [{ year: 2025, qualifiedGain: tracked(500, "derived"), capitalGains: tracked<number>(null, "manual-required"), complete: true }],
-    });
-    const blocked = assemble(complete, COMPLETE_MANUAL);
-    expect(blocked.pending).toContainEqual({ subject: "year 2025", field: "capitalGains", blocking: true });
-    expect(blocked.realizedGains[0]).toMatchObject({ qualifiedGain: 500, capitalGains: null, complete: true });
-    expect(canCommit(blocked)).toBe(false);
-    expect(canCommit(assemble(complete, { ...COMPLETE_MANUAL, capitalGainsByYear: { 2025: 0 } }))).toBe(true);
-  });
-
-  it("does not silently accept the discount proposal: an unaccepted proposal blocks, an accepted one commits", () => {
-    const proposal = espp({ discountTaxedViaPayroll: tracked<boolean>(null, "manual-required", true) });
-    const blocked = assemble(result({ rsuLots: [], esppLots: [proposal] }), {});
-    expect(blocked.pending).toContainEqual({ subject: "ESPP:2025-06-30", field: "discountTaxedViaPayroll", blocking: true });
-    expect(canCommit(blocked)).toBe(false);
-    const accepted = assemble(result({ rsuLots: [], esppLots: [proposal] }), { discountTaxedByLot: { "ESPP:2025-06-30": true } });
-    expect(accepted.lots[0].lot).toMatchObject({ discountTaxedViaPayroll: true });
-    expect(canCommit(accepted)).toBe(true);
-  });
-
   it("takes the canonical account price for an ESPP-only client (no RSU lot carries it)", () => {
     const assembled = assemble(result({ rsuLots: [], esppLots: [espp()] }), {});
     expect(assembled.lots[0].lot).toMatchObject({ kind: "ESPP", currentPricePerShare: 20 });
   });
+});
 
-  it("blocks a missing grant date until an ISO date is entered", () => {
-    const missing = rsu({ grantDate: tracked<string>(null, "manual-required") });
-    const blocked = assemble(result({ rsuLots: [missing], esppLots: [] }), COMPLETE_MANUAL);
-    expect(blocked.pending).toContainEqual({ subject: "G-100:2024-03-01", field: "grantDate", blocking: true });
-    const entered = assemble(result({ rsuLots: [missing], esppLots: [] }), { ...COMPLETE_MANUAL, grantDateByLot: { "G-100:2024-03-01": "2023-02-01" } });
-    expect(entered.lots[0].lot).toMatchObject({ grantDate: "2023-02-01" });
-    expect(canCommit(entered)).toBe(true);
+describe("assembleEtradeImport: the clean dossier (A1, A3, A4)", () => {
+  it("opens the gate with zero manual input, and names its fiscal defaults", async () => {
+    const mapped = await cleanDossierResult();
+    const assembled = assemble(mapped, {});
+    expect(canCommit(assembled)).toBe(true);
+    expect(assembled.pending).toEqual([]);
+    const counts = countHypotheses(assembled.hypotheses);
+    // The fiscal entries of the fixture: one per grant, one per unvested tranche, one per payroll proposal.
+    const grants = new Set(mapped.rsuLots.map((lot) => lot.grantNumber)).size;
+    const unvested = mapped.rsuLots.filter((lot) => lot.status === "unvested").length;
+    const payroll = mapped.esppLots.filter((lot) => lot.discountTaxedViaPayroll.value === null && lot.discountTaxedViaPayroll.proposal !== null).length;
+    expect(counts.fiscal).toBe(grants + unvested + payroll);
+    expect(counts.total).toBe(6);
   });
 
-  it("never commits a lot that still has a blocking gap", () => {
-    const assembled = assemble(result(), {});
-    expect(committedLots(assembled).map((lot) => lot.id)).toEqual(["ESPP:2025-06-30"]);
-    const complete = assemble(result(), COMPLETE_MANUAL);
-    expect(committedLots(complete)).toHaveLength(2);
+  it("gives every default its entry, and no entry to a value the user supplied", async () => {
+    const mapped = await cleanDossierResult();
+    const defaulted = assemble(mapped, {});
+    expect(defaulted.hypotheses.map((entry) => `${entry.field}:${entry.subject}`).sort()).toEqual([
+      "availableFromDate:ESPP:2024-09-15",
+      "availableFromDate:G-2001:2026-05-15",
+      "capitalGains:2024",
+      "discountTaxedViaPayroll:ESPP:2024-09-15",
+      "isQualified:G-2001",
+      "vestPricePerShare:G-2001:2026-05-15",
+    ]);
+    const answered = assemble(mapped, {
+      isQualified: { "G-2001": true },
+      vestPriceByLot: { "G-2001:2026-05-15": 42 },
+      sellableFromByLot: { "G-2001:2026-05-15": "2026-06-01", "ESPP:2024-09-15": "2024-10-01" },
+      discountTaxedByLot: { "ESPP:2024-09-15": false },
+      capitalGainsByYear: { 2024: 10 },
+    });
+    expect(answered.hypotheses).toEqual([]);
+  });
+
+  it("keeps the sellable date of the files without an entry, and falls back to the acquisition date with one", async () => {
+    const mapped = await cleanDossierResult();
+    const assembled = assemble(mapped, {});
+    const released = assembled.lots.find((entry) => entry.lot.id === "G-2001:2024-05-15");
+    expect(released?.lot.availableFromDate).toBe("2024-05-15");
+    expect(assembled.hypotheses.filter((entry) => entry.field === "availableFromDate").map((entry) => entry.subject).sort())
+      .toEqual(["ESPP:2024-09-15", "G-2001:2026-05-15"]);
+  });
+
+  it("attaches the grant entry to every lot of the grant, and counts it once", async () => {
+    const mapped = await cleanDossierResult();
+    const assembled = assemble(mapped, {});
+    const granted = assembled.lots
+      .filter((entry) => entry.lot.id.startsWith("G-2001:"))
+      .map((entry) => entry.hypotheses.filter((hypothesis) => hypothesis.field === "isQualified").length);
+    expect(granted).toEqual([1, 1]);
+    expect(assembled.hypotheses.filter((entry) => entry.field === "isQualified")).toHaveLength(1);
+  });
+
+  it("commits every lot with no blocking gap, and keeps a lot with a budget addend out", async () => {
+    const mapped = await cleanDossierResult();
+    const assembled = assemble(mapped, {});
+    expect(committedLots(assembled).map((lot) => lot.id)).toEqual(["G-2001:2024-05-15", "G-2001:2026-05-15", "ESPP:2024-09-15"]);
+    const sold = rsu({ soldBeforeHorizon: 30 });
+    const blocked = assemble(result({ rsuLots: [sold], esppLots: [] }), COMPLETE_MANUAL);
+    expect(committedLots(blocked).map((lot) => lot.id)).toEqual([]);
   });
 });
 

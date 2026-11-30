@@ -1,6 +1,32 @@
 export type FilingStatus = "single" | "couple";
 export type CapitalGainsRegime = "PFU" | "BAREME";
 
+// The fields the import fills with a default (design-import-completion-ux §3.1): the exhaustive set of the verdicts
+// that default instead of blocking.
+export type HypothesisField =
+  | "isQualified"
+  | "vestPricePerShare"
+  | "capitalGains"
+  | "residualSalePrice"
+  | "availableFromDate"
+  | "grantDate"
+  | "discountTaxedViaPayroll";
+
+// One default applied to the import: the subject it applies to, the field it fills, the kind of the value, whether a
+// wrong value changes the tax treatment, and the notice the user reads (design-import-completion-ux §3.1).
+export interface HypothesisEntry {
+  // The counting unit (§3.3): a lot id ("<grant>:<vestDate>" or "ESPP:<purchaseDate>"), a grant number (isQualified),
+  // a year ("2023"), or a sale key ("<lotId>|<saleDate>").
+  subject: string;
+  field: HypothesisField;
+  // "hypothese": chosen by a default rule. "propose": the mapper's own proposal from the files.
+  kind: "hypothese" | "propose";
+  // True when a wrong value changes the simulation's tax treatment (§4).
+  fiscal: boolean;
+  // French notice (§5.3).
+  notice: string;
+}
+
 // Inert in Phase 1 (D10); grouping and projection come in later phases.
 export interface EsppPlan {
   contributionPct: number;
@@ -30,6 +56,9 @@ interface LotCommon {
   performanceBudgetConsumed?: number;
   // D19 exception input (H22): absent -> false.
   lossRiskAbsent?: boolean;
+  // The defaults applied to this lot at import (design-import-completion-ux §3.1, D2): the entries of its own fields,
+  // of its sale keys and of its grant's qualification.
+  hypotheses?: HypothesisEntry[];
 }
 
 export interface RsuLot extends LotCommon {
@@ -79,6 +108,8 @@ export interface RealizedGains {
   year: number;
   qualifiedGain: number;
   capitalGains: number;
+  // The defaults applied to this year at import (design-import-completion-ux §3.1, D2).
+  hypotheses?: HypothesisEntry[];
 }
 
 export interface ClientContext {

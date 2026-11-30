@@ -61,7 +61,7 @@ describe("commitPayload: every past-sale year lands", () => {
     expect(() => validateSimulationInput({ lots: payload.lots, sales: payload.sales, context, horizonStartYear: 2024 }, RULES)).not.toThrow();
   });
 
-  it("reports a complete year with no capitalGains as skipped (the gate keeps it blocking)", () => {
+  it("lands a complete year with the default capital gains and the entry that says so", () => {
     const assembled = assembleEtradeImport(
       baseResult({
         realizedGains: [{ year: 2023, qualifiedGain: tracked(300, "derived"), capitalGains: tracked<number>(null, "manual-required"), complete: true }],
@@ -69,7 +69,16 @@ describe("commitPayload: every past-sale year lands", () => {
       { isQualified: { "G-7": true } },
       RULES,
     );
-    expect(commitPayload(assembled, {}).skippedYears).toEqual([2023]);
+    const payload = commitPayload(assembled, {});
+    expect(payload.skippedYears).toEqual([]);
+    expect(payload.realizedGains).toEqual([{ year: 2023, qualifiedGain: 300, capitalGains: 0 }]);
+    expect(assembled.hypotheses).toContainEqual({
+      subject: "2023",
+      field: "capitalGains",
+      kind: "hypothese",
+      fiscal: false,
+      notice: "Plus-values en capital non calculées par l'import : 0 proposé, sans effet sur la simulation actuelle. Modifiable.",
+    });
   });
 });
 
