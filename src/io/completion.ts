@@ -2,8 +2,9 @@
 // the optional lot fields applied. Pure: no DOM, no store. Only committed lots and priced sales are returned.
 
 import type { SaleEvent } from "../types/api";
-import type { Lot, RealizedGains } from "../types/domain";
+import type { HypothesisEntry, HypothesisField, Lot, RealizedGains } from "../types/domain";
 import { committedLots, type AssembledImport } from "./assemble";
+import { distinctHypotheses } from "./hypotheses";
 
 // Optional lot fields (§7.4.7): holder, ageDate, plannedSaleYear (RSU only), D19 declared-absent fields.
 export interface OptionalLotFields {
@@ -40,29 +41,37 @@ export interface CommitPayload {
   esppExcludedFromGrossIncome: boolean;
   // Years not landed (defensive: the commit gate keeps both values required for every past-sale year).
   skippedYears: number[];
+  // The distinct defaults of the whole assembled import (§3.3): counted by the summary, not the persisted copies.
+  hypotheses: HypothesisEntry[];
 }
 
 // Every past-sale year lands once both values are known: qualifiedGain (derived for a complete year, entered for an
-// incomplete one) and capitalGains (entered for every year). ClientContext requires finite numbers, never a zero.
-// With the commit gate closed the skip never fires; it stays as a defensive report.
+// incomplete one) and capitalGains (entered for every year). ClientContext requires finite numbers; a zero only where
+// a hypothesis entry says so (capitalGains, D3). With the commit gate closed the skip never fires; it stays as a
+// defensive report.
 export function commitPayload(assembled: AssembledImport, optional: OptionalInputs): CommitPayload {
   const realizedGains: RealizedGains[] = [];
   const skippedYears: number[] = [];
+  const committedIds = new Set(committedLots(assembled).map((lot) => lot.id));
   for (const entry of assembled.realizedGains) {
     if (entry.qualifiedGain !== null && entry.capitalGains !== null) {
-      realizedGains.push({ year: entry.year, qualifiedGain: entry.qualifiedGain, capitalGains: entry.capitalGains });
+      realizedGains.push({ year: entry.year, qualifiedGain: entry.qualifiedGain, capitalGains: entry.capitalGains, hypotheses: entry.hypotheses });
     } else {
       skippedYears.push(entry.year);
     }
   }
   return {
-    lots: committedLots(assembled).map((lot) => applyOptional(lot, optional[lot.id])),
+    // Both kinds persist (§5.4). A grant entry is already on every lot of its grant in the assembled lot list.
+    lots: assembled.lots
+      .filter((entry) => committedIds.has(entry.lot.id))
+      .map((entry) => ({ ...applyOptional(entry.lot, optional[entry.lot.id]), hypotheses: entry.hypotheses })),
     sales: assembled.sales
       .filter((sale) => sale.salePricePerShare !== null)
       .map((sale) => ({ lotId: sale.lotId, saleDate: sale.saleDate, shares: sale.shares, salePricePerShare: sale.salePricePerShare ?? 0 })),
     realizedGains,
     esppExcludedFromGrossIncome: assembled.esppExcludedFromGrossIncome,
     skippedYears,
+    hypotheses: distinctHypotheses(assembled.hypotheses),
   };
 }
 
@@ -75,9 +84,34 @@ export interface ImportSummary {
   skippedYears: number;
   // Incoming lots whose id already existed in the dossier: skipped, never appended twice (ids only).
   skippedLotIds: string[];
+  // One count per hypothesis field and kind (distinct (field, subject) pairs); every field and kind is present (0 when absent).
+  hypothesisByField: Record<HypothesisField, Record<HypothesisKind, number>>;
+  hypothesisCount: number;
+  // The fiscal ones among hypothesisCount.
+  fiscalCount: number;
+  // Rejected rows plus conflicts of the import (the details are folded in the read zone).
+  droppedLines: number;
 }
 
-export function summaryOf(payload: CommitPayload, skippedLotIds: string[] = []): ImportSummary {
+type HypothesisKind = HypothesisEntry["kind"];
+const HYPOTHESIS_KINDS: HypothesisKind[] = ["hypothese", "propose"];
+
+const HYPOTHESIS_FIELDS: HypothesisField[] = [
+  "isQualified",
+  "vestPricePerShare",
+  "capitalGains",
+  "residualSalePrice",
+  "availableFromDate",
+  "grantDate",
+  "discountTaxedViaPayroll",
+];
+
+export function summaryOf(payload: CommitPayload, skippedLotIds: string[] = [], droppedLines = 0): ImportSummary {
+  const hypotheses = distinctHypotheses(payload.hypotheses);
+  const hypothesisByField = Object.fromEntries(
+    HYPOTHESIS_FIELDS.map((field) => [field, Object.fromEntries(HYPOTHESIS_KINDS.map((kind) => [kind, 0]))]),
+  ) as Record<HypothesisField, Record<HypothesisKind, number>>;
+  for (const entry of hypotheses) hypothesisByField[entry.field][entry.kind] += 1;
   return {
     skippedLotIds,
     rsuLots: payload.lots.filter((lot) => lot.kind === "RSU").length,
@@ -85,6 +119,10 @@ export function summaryOf(payload: CommitPayload, skippedLotIds: string[] = []):
     sales: payload.sales.length,
     realizedYears: payload.realizedGains.length,
     skippedYears: payload.skippedYears.length,
+    hypothesisByField,
+    hypothesisCount: hypotheses.length,
+    fiscalCount: hypotheses.filter((entry) => entry.fiscal).length,
+    droppedLines,
   };
 }
 

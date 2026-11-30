@@ -10,3 +10,5 @@ counts; `reset` clears the import session. No client value is logged or displaye
 attempt 9.5: the summary reports the skipped lot ids (`skippedLotIds`) returned by the store; the sales of skipped lots are not landed.
 
 attempt 9.6: acknowledgements are keyed on name + expected + actual (a re-run with new numbers re-asks); a re-run with a new grant closes the gate.
+
+attempt 8.2: the commit report's `droppedLines` is `result.rejected.length + result.conflicts.length` (the payload has no result; the caller passes it to `summaryOf`).

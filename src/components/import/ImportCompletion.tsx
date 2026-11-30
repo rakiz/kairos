@@ -47,7 +47,7 @@ export default function ImportCompletion({ result, clientContext, commitImport, 
     };
     const outcome = commitImport({ lots: payload.lots, sales: payload.sales, context });
     const added = new Set(outcome.added);
-    report(summaryOf({ ...payload, lots: payload.lots.filter((lot) => added.has(lot.id)), sales: payload.sales.filter((sale) => added.has(sale.lotId)) }, outcome.skipped));
+    report(summaryOf({ ...payload, lots: payload.lots.filter((lot) => added.has(lot.id)), sales: payload.sales.filter((sale) => added.has(sale.lotId)) }, outcome.skipped, result.rejected.length + result.conflicts.length));
     reset();
   }
 
