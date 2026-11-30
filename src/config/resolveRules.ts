@@ -1,8 +1,8 @@
-import type { EffectiveRules, RuleOverrides, TaxRules } from "../types/rules";
+import type { EffectiveRules, RuleOverrides, RunwayDefaults, TaxRules } from "../types/rules";
 import type { ResolvedYearRules } from "../types/api";
 import { isObject } from "../util/guards";
 import { join, ROOT, TaxRulesError, type Obj } from "./fields";
-import { parseTaxRules } from "./parseTaxRules";
+import { BUILTIN_RUNWAY_DEFAULTS, parseTaxRules } from "./parseTaxRules";
 
 // Keys that would reach Object.prototype through a plain-object merge: refused explicitly (R7).
 const FORBIDDEN_KEYS: readonly string[] = ["__proto__", "constructor", "prototype"];
@@ -87,4 +87,9 @@ export function rulesForYear(rulesets: readonly TaxRules[], year: number): Resol
     frozenAssumption: rules.taxYear !== year,
     noRulesForYear: atOrBefore.length === 0,
   };
+}
+
+// Runway planning defaults of a ruleset: the JSON block when present, else the built-in copy (runway design §8.3).
+export function runwayDefaultsOf(rules: TaxRules): RunwayDefaults {
+  return rules.runwayDefaults ?? BUILTIN_RUNWAY_DEFAULTS;
 }

@@ -7,3 +7,5 @@
   The result is re-validated by `parseTaxRules`; `base` is never mutated.
 - `rulesForYear(rulesets, year)`: the exact year if present; otherwise the latest ruleset at or before it, flagged `frozenAssumption`;
   otherwise the latest available, flagged `frozenAssumption` and `noRulesForYear`. An empty list throws `TaxRulesError`.
+
+- `runwayDefaultsOf(rules)`: the ruleset block when present, else `BUILTIN_RUNWAY_DEFAULTS` (`parseTaxRules.ts`).

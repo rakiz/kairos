@@ -11,3 +11,5 @@ Types mirroring `config/tax-rules-2026.json` one-to-one, plus the override shape
 
 `pedagogy` (attempt 5.5): editorial reading thresholds, `{ concentrationAlertRatio: number }`. Added
 additively to `TaxRules` so that `parseTaxRules` can return it; not a tax parameter.
+
+- `RefreshCadence` and `RunwayDefaults` (runway design §8.3). `TaxRules.runwayDefaults` is optional: absent in the parsed object when the JSON key is absent.

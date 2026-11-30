@@ -53,6 +53,30 @@ export interface CessionRegime {
   salaryPart: ActivityRates;
 }
 
+// Runway refresh structure (runway design §8.3): one annual grant, a cliff, then quarterly tranches.
+// Editorial parameters of the CGP's planning module, not tax law.
+export interface RefreshCadence {
+  // Grant date as "MM-DD"; the grant year is supplied by the caller.
+  grantMonthDay: string;
+  // Months from grant to the cliff vest.
+  cliffMonths: number;
+  // Share of the grant vesting at the cliff, in (0, 1).
+  cliffFraction: number;
+  // Number of quarterly tranches after the cliff.
+  quarterlyTranches: number;
+  // Months between two quarterly vests.
+  quarterlyMonths: number;
+  // Days from a vest to its first sellable day.
+  sellableDays: number;
+}
+
+// Runway planning defaults (runway design §8.3). Editorial, not tax law.
+export interface RunwayDefaults {
+  horizonYears: number;
+  waitYears: number;
+  refreshCadence: RefreshCadence;
+}
+
 // Mirror of tax-rules-2026.json (design §2). Structure only: schemaVersion
 // does not track law changes (S5); a law change is a new taxYear file.
 export interface TaxRules {
@@ -111,6 +135,8 @@ export interface TaxRules {
   stressScenarios: StressScenario[];
   fxRateBasis: FxRateBasis;
   hypotheses: Hypothesis[];
+  // Optional (runway design §8.3): absent in the JSON means the built-in copy applies (runwayDefaultsOf).
+  runwayDefaults?: RunwayDefaults;
 }
 
 // Whole-collection override (D15c). A patch array merges entries by id;

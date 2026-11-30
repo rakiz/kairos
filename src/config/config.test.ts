@@ -25,10 +25,10 @@ function expectTaxRulesError(action: () => unknown, path: string): void {
 }
 
 describe("parseTaxRules (design §5.1)", () => {
-  it("accepts the bundled 2026 ruleset with its 29 pending hypotheses", () => {
+  it("accepts the bundled 2026 ruleset with its 46 pending hypotheses", () => {
     const rules = parseTaxRules(json);
     expect(rules.taxYear).toBe(2026);
-    expect(rules.hypotheses).toHaveLength(29);
+    expect(rules.hypotheses).toHaveLength(46);
     expect(rules.hypotheses.every((hypothesis) => hypothesis.status === "pending")).toBe(true);
   });
 

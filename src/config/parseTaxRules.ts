@@ -1,5 +1,6 @@
-import type { TaxRules } from "../types/rules";
+import type { RefreshCadence, RunwayDefaults, TaxRules } from "../types/rules";
 import type { CapitalGainsRegime } from "../types/domain";
+import { isIsoDate } from "../util/guards";
 import {
   asBoolean,
   asNumber,
@@ -24,7 +25,7 @@ import {
 const TOP_KEYS = [
   "schemaVersion", "taxYear", "sources", "legalThreshold", "qualifiedPlan", "socialLevies",
   "flatTax", "capitalGains", "cessionRegime", "csgDeductible", "incomeTax", "cehr", "espp", "yieldDefaults", "pedagogy",
-  "stressScenarios", "fxRateBasis", "hypotheses",
+  "stressScenarios", "fxRateBasis", "hypotheses", "runwayDefaults",
 ] as const;
 const LOSS = ["realizedCap", "vestBasis"] as const;
 const QUALIFIED_BASE = ["gross", "afterAllowance"] as const;
@@ -164,6 +165,97 @@ function parsePedagogy(value: unknown, path: string): TaxRules["pedagogy"] {
   };
 }
 
+// Runway planning defaults (runway design §8.3). Used when the JSON key is absent, and key by key
+// for the keys a present block leaves out.
+export const BUILTIN_RUNWAY_DEFAULTS: RunwayDefaults = {
+  horizonYears: 10,
+  waitYears: 3,
+  refreshCadence: {
+    grantMonthDay: "06-15",
+    cliffMonths: 12,
+    cliffFraction: 0.25,
+    quarterlyTranches: 12,
+    quarterlyMonths: 3,
+    sellableDays: 365,
+  },
+};
+
+// Bounds the refresh loop of the runway (R2); no real plan has more quarterly tranches.
+const MAX_QUARTERLY_TRANCHES = 60;
+// Twenty years: keeps the calendar arithmetic of a refresh far from the date range limits.
+const MAX_MONTHS = 240;
+const CADENCE_KEYS = [
+  "grantMonthDay", "cliffMonths", "cliffFraction", "quarterlyTranches", "quarterlyMonths", "sellableDays",
+] as const;
+const RUNWAY_KEYS = ["horizonYears", "waitYears", "refreshCadence"] as const;
+
+// A key present in the object wins; an absent key takes the built-in value.
+function pick(obj: Obj, key: string, fallback: unknown): unknown {
+  return key in obj ? obj[key] : fallback;
+}
+
+function parseGrantMonthDay(value: unknown, path: string): string {
+  const text = asString(value, path);
+  if (!/^\d{2}-\d{2}$/.test(text) || !isIsoDate(`2000-${text}`)) {
+    throw new TaxRulesError(path, "expected a month-day MM-DD");
+  }
+  return text;
+}
+
+// The cliff and quarterly fractions must sum to 1: the quarterly fraction is derived from them (§8.3).
+function parseCliffFraction(value: unknown, path: string): number {
+  const fraction = asNumber(value, path, { exclusiveMin: 0 });
+  if (fraction >= 1) throw new TaxRulesError(path, "must be < 1");
+  return fraction;
+}
+
+function parseRefreshCadence(value: unknown, path: string): RefreshCadence {
+  const obj = asObject(value, path, CADENCE_KEYS);
+  const base = BUILTIN_RUNWAY_DEFAULTS.refreshCadence;
+  const at = (key: keyof RefreshCadence): string => join(path, key);
+  return {
+    grantMonthDay: parseGrantMonthDay(pick(obj, "grantMonthDay", base.grantMonthDay), at("grantMonthDay")),
+    cliffMonths: asNumber(pick(obj, "cliffMonths", base.cliffMonths), at("cliffMonths"), {
+      min: 1,
+      max: MAX_MONTHS,
+      integer: true,
+    }),
+    cliffFraction: parseCliffFraction(pick(obj, "cliffFraction", base.cliffFraction), at("cliffFraction")),
+    quarterlyTranches: asNumber(
+      pick(obj, "quarterlyTranches", base.quarterlyTranches),
+      at("quarterlyTranches"),
+      { min: 1, max: MAX_QUARTERLY_TRANCHES, integer: true },
+    ),
+    quarterlyMonths: asNumber(pick(obj, "quarterlyMonths", base.quarterlyMonths), at("quarterlyMonths"), {
+      min: 1,
+      max: MAX_MONTHS,
+      integer: true,
+    }),
+    sellableDays: asNumber(pick(obj, "sellableDays", base.sellableDays), at("sellableDays"), {
+      min: 0,
+      integer: true,
+    }),
+  };
+}
+
+export function parseRunwayDefaults(value: unknown, path: string): RunwayDefaults {
+  const obj = asObject(value, path, RUNWAY_KEYS);
+  const base = BUILTIN_RUNWAY_DEFAULTS;
+  const cadence = pick(obj, "refreshCadence", {});
+  return {
+    horizonYears: asNumber(pick(obj, "horizonYears", base.horizonYears), join(path, "horizonYears"), {
+      min: 1,
+      max: 15,
+      integer: true,
+    }),
+    waitYears: asNumber(pick(obj, "waitYears", base.waitYears), join(path, "waitYears"), {
+      min: 0,
+      integer: true,
+    }),
+    refreshCadence: parseRefreshCadence(cadence, join(path, "refreshCadence")),
+  };
+}
+
 // Top-level parser: every object is strict (unknown keys rejected), every rate in [0, 1].
 export function parseTaxRules(data: unknown): TaxRules {
   const obj: Obj = asObject(data, ROOT, TOP_KEYS);
@@ -212,5 +304,8 @@ export function parseTaxRules(data: unknown): TaxRules {
     stressScenarios: parseStressScenarios(stress, "stressScenarios"),
     fxRateBasis: asOneOf(required(obj, ROOT, "fxRateBasis"), "fxRateBasis", FX_BASIS),
     hypotheses: parseHypotheses(required(obj, ROOT, "hypotheses"), "hypotheses"),
+    ...("runwayDefaults" in obj
+      ? { runwayDefaults: parseRunwayDefaults(obj.runwayDefaults, "runwayDefaults") }
+      : {}),
   };
 }

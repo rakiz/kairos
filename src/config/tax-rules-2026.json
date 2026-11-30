@@ -61,6 +61,18 @@
     { "id": "rise30", "priceChangePct": 0.30 }
   ],
   "fxRateBasis": "spotAtDate",
+  "runwayDefaults": {
+    "horizonYears": 10,
+    "waitYears": 3,
+    "refreshCadence": {
+      "grantMonthDay": "06-15",
+      "cliffMonths": 12,
+      "cliffFraction": 0.25,
+      "quarterlyTranches": 12,
+      "quarterlyMonths": 3,
+      "sellableDays": 365
+    }
+  },
   "hypotheses": [
     { "id": "H1", "claim": "50 % allowance on qualified gain, IR only (S8)", "status": "pending", "source": "BOFiP to cite" },
     { "id": "H2", "claim": "Over-cap fraction taxed as salary: CSG/CRDS 9.7 % + employee contribution 10 %", "status": "pending", "source": "BOFiP to cite" },
@@ -90,6 +102,23 @@
     { "id": "H26", "claim": "Performance budget cumulative per lot in saleDate order within the horizon, not per year nor pro-rata per share; base fixed at horizon start", "status": "pending", "source": "source guide 2026, BOFiP to validate" },
     { "id": "H27", "claim": "PFU-vs-barème option (B4) applies only to pfuEligibleGain (art. 200 A); PS 18.6 % and CSG deduction 6.8 % under both options; default PFU", "status": "pending", "source": "BOFiP to cite" },
     { "id": "H28", "claim": "Pre-horizon acquisition income (ESPP discount, non-qualified vest) is ignored by the engine; qualified lots are taxed at their in-horizon sale", "status": "pending", "source": "design-tax-engine B1" },
-    { "id": "H29", "claim": "performanceBudgetConsumed = PFU-taxed D19 gain consumed on the lot before the horizon; budget left = multiple x financialPerformance x remaining share - consumed before - consumed in horizon", "status": "pending", "source": "design-tax-engine B2" }
+    { "id": "H29", "claim": "performanceBudgetConsumed = PFU-taxed D19 gain consumed on the lot before the horizon; budget left = multiple x financialPerformance x remaining share - consumed before - consumed in horizon", "status": "pending", "source": "design-tax-engine B2" },
+    { "id": "H30", "claim": "Refresh tranches are qualified RSU; the cap applies at sale; no salary at vest (D1).", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H31", "claim": "Price path base x (1 + g)^(year - session year), g a fraction; base = currentPricePerShare (dossier) or the session-date reference price (refresh).", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H31-FX", "claim": "The FX rate of each lot is held constant over the horizon.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H32", "claim": "Annual grant VALUE (vest value), nominal, one grant per year in the window.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H33", "claim": "Refresh structure = the plan: grant on 06-15 (convention), cliff at 12 months = 25 %, 12 quarterly tranches of 6.25 % at 3-month steps, last vest at 48 months, sellable = vest + 365 days.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H34", "claim": "Sale date for dossier lots = max(availableFromDate, floor); floor = session day in the session year, else 1 January.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H35", "claim": "Years beyond the ruleset use the frozen ruleset (D9).", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H36a", "claim": "ESPP lots: sold whole in their first sellable year under every strategy; D19 routing unchanged.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H36b", "claim": "Non-qualified RSU lots: sold whole in their first sellable year under every strategy.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H37", "claim": "ClientContext constants across years.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H38", "claim": "Planning room = max(0, target - prior realised qualified gain); engine room = legal threshold - prior (H15).", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H39", "claim": "Refresh shares are integers, rounded down per tranche; dossier qualified sales round down to 1e-6.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H40", "claim": "Strategy B1 ignores the target: the pedagogical overshoot, labelled.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H41", "claim": "Horizon 10 years; wait 3 years, anchored per tranche (sellable date + wait).", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H42", "claim": "Refresh reference price: one explicit CGP input at the session date, default = median currentPricePerShare of the dossier's RSU lots; vest prices follow the price path.", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H43", "claim": "WITHDRAWN in runway rev 3.2: replaced by H44 (refresh tranches use their own sellable date).", "status": "pending", "source": "runway design §8.4" },
+    { "id": "H44", "claim": "RSU sellable date with no recorded date = vest + 365 days (the plan's 12-month restriction).", "status": "pending", "source": "runway design §8.4" }
   ]
 }

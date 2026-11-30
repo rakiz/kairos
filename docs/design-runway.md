@@ -89,7 +89,7 @@ export type Strategy = "regular" | "waitLiquidateAll" | "waitThenCapped";
 
 export interface RefreshInput {
   annualGrantValueEur: number;           // EUR of VEST value of the ONE annual grant (H32). Ordre de grandeur. 0 = none.
-  referencePricePerShare: number;        // H42: the vest price reference of the first refresh year (CGP input)
+  referencePricePerShare: number;        // H42: today's (session-date) reference price, base of the price path (CGP input); vest prices follow §3.3
 }
 // The cadence is NOT a UI input: it is the plan's structure, read from the JSON (RefreshCadence, §8.3).
 
@@ -171,7 +171,7 @@ export interface StrategyResult {
 ```ts
 // schedule.ts
 export function targetRoomFor(target: number, priorRealizedQualifiedGain: number): number;   // max(0, target − prior)
-export function buildSchedule(lots: readonly EngineLot[], params, rules, ctx, strategy): { tranches: SaleTranche[]; ledger: LedgerEntry[] };
+export function buildSchedule(lots: readonly EngineLot[], params, rules, ctx, strategy): StrategyCalendar;   // implemented: { tranches, ledger }
 // Greedy per year; candidate order (saleDate, ordering key, id) (§5). Qualified RSU: shares = roundDown(min(LEDGER held, room / base), 1e-6).
 // Per-type lots (H36a, H36b): sold WHOLE in their first sellable year under every strategy (R10).
 // Anchor of a qualified tranche (R14): its own sellable date (dossier availableFromDate; refresh: vest + 365 days) + waitYears.
@@ -179,11 +179,11 @@ export function buildSchedule(lots: readonly EngineLot[], params, rules, ctx, st
 
 // ledger.ts (display only)
 export function openLedger(lots: readonly EngineLot[]): LedgerEntry[];
-export function recordSale(ledger: LedgerEntry[], lotId: string, year: number, shares: number): LedgerEntry[];
+export function recordSale(ledger: LedgerEntry[], lotId: string, year: number, shares: number): LedgerEntry[];   // implemented: array in, new array out; the input is not mutated
 
 // refresh.ts (rev 3.2, §3.3)
-export function refreshTranches(grantYear: number, input: RefreshInput, cadence: RefreshCadence, params, rules): EngineLot[];   // 13 tranches for one grant
-export function refreshLots(input: RefreshInput, cadence: RefreshCadence, params, rules): { lots: EngineLot[]; modelledGrants: number[]; unmodelledGrantsFrom: number | null };
+export function refreshTranches(grantYear: number, input: RefreshInput, cadence: RefreshCadence, params, ctx): EngineLot[];   // 13 tranches for one grant (implemented: ctx, not rules; zero-share tranches included, dropped by refreshLots)
+export function refreshLots(input: RefreshInput, cadence: RefreshCadence, params, ctx): RefreshPlan;   // implemented: ctx, not rules; adds grantsRoundedToZero (RW-7)
 
 // d19.ts (rev 3.1 N2)
 export function d19YearDisplay(input: SimulationInput, year: number, resolve: RulesResolver): D19YearDisplay;
@@ -196,7 +196,7 @@ export function compareStrategies(...): (StrategyResult | RunwayError)[];
 export function adviceOf(results, lots): AdviceSummary;
 ```
 
-Price path (H31): `price_y = base × (1 + g)^(y − start)`, `g` a FRACTION (0.05 = 5 %, from `expectedStockGrowthPct`). `base` = `currentPricePerShare` for dossier lots; H42 for refresh tranches (by vest year).
+Price path (H31): `price_y = base × (1 + g)^(y − sessionYear)`, `g` a FRACTION (0.05 = 5 %, from `expectedStockGrowthPct`). `base` = `currentPricePerShare` for dossier lots; H42 (the session-date reference) for refresh tranches.
 
 ### 3.3 Refresh: the plan's structure, the window, the basis (R9, R13, R17)
 
@@ -205,13 +205,13 @@ Price path (H31): `price_y = base × (1 + g)^(y − start)`, `g` a FRACTION (0.0
 - Tranches 1 to 12, quarterly: vest at cliff + 3k months (k = 1 … 12), value 0.0625 × A each. The last vest is at G + 48 months.
 - Sellable date of every tranche: vest + 365 days (H44). First sellable: the cliff's, at G + 24 months. Last sellable: the last vest + 365 days.
 - Shares per tranche = `floor(value / vest price of its vest year)` (H39). Rounding is per tranche, so a small grant can round to zero shares: a grant whose total shares are 0 is flagged « renouvellement arrondi à 0 action », never silent (RW-7).
-- The vest price of a tranche = `referencePricePerShare × (1 + g)^(vestYear − start)` (H42, H31).
+- The vest price of a tranche = `referencePricePerShare × (1 + g)^(vestYear − sessionYear)` (H42, H31; §3.3 formula, reading adopted in attempt 4.3).
 
 **Basis, cap and D19 (unchanged in substance from rev 3.1):** the qualified basis at sale = `min(vest, sale)` (`gains.ts:17`); on a rising path the acquisition gain is `shares × vest`. The cap is consumed at SALE (`capRemainingFor`, `gains.ts:6`), so the tranche's acquisition gain lands in its sale year, not its vest year. Each sale has a capital gain `(sale − vest) × shares` routed through D19. Synthetic refresh lots have `lossRiskAbsent = false` (the exception is inactive for them, §3.7).
 
 **Window (R9, replaces rev 3.1's year-after rule).** Grant years modelled: `start+1 … start+horizon−6`. The last tranche of the last modelled grant is then sellable by `start+horizon−1` (the last horizon year): for start 2026 and horizon 10, grants 2027 to 2030, last sellable 2035-06-15 (grant 2030). Grant 2031 would have its last sellable on 2036-06-14, outside the horizon: it is NOT modelled, and the UI line states « renouvellements à partir de {y} non modélisés (sortie de l'horizon) ». Grants that are modelled but whose shares are not sold in the horizon (B1 or B2 waits) are residual (`residualHeldAtEnd`).
 
-**Reference (H42).** ONE CGP input, the vest price of the first refresh year. Default: the median `currentPricePerShare` over the dossier's RSU lots, flagged « prix de référence du renouvellement : valeur comptable médiane, modifiable ».
+**Reference (H42).** ONE CGP input, the reference price at the session date (today's price), not a vest price. Vest prices follow the price path from it (see the formula above). Default: the median `currentPricePerShare` over the dossier's RSU lots, flagged « prix de référence du renouvellement : valeur comptable médiane, modifiable ».
 
 **Refresh lots** are qualified RSU (H30), one engine lot per tranche, NOT persisted, never shown as dossier lots (tag « renouvellement (ordre de grandeur) »).
 
@@ -342,7 +342,7 @@ Read-only caption: « Simulation indicative des cessions possibles sous les para
 | UI | `Callout`, `Amount`, `DisclaimerBanner` | `Runway.tsx`, `runway/*` |
 
 ### 8.2 File tree (new)
-`src/runway/types.ts`, `schedule.ts`, `ledger.ts`, `refresh.ts`, `d19.ts`, `project.ts`, `compare.ts`, `advice.ts` (+ `.md`, `.test.ts`); `src/runway/__fixtures__/rwFixtures.ts` (+ `.md`); `src/components/Runway.tsx` (+ `.md`, `.test.tsx`); `src/components/runway/OvershootChart.tsx`, `YearDetail.tsx`, `CalendarTable.tsx`, `D19Channel.tsx` (+ `.md`). `package.json` and lockfile: wave 3 only.
+`src/runway/types.ts`, `params.ts`, `dates.ts`, `schedule.ts`, `ledger.ts`, `refresh.ts`, `d19.ts`, `project.ts`, `compare.ts`, `advice.ts` (+ `.md`, `.test.ts`); `src/runway/__fixtures__/rwFixtures.ts` (+ `.md`); `src/components/Runway.tsx` (+ `.md`, `.test.tsx`); `src/components/runway/OvershootChart.tsx`, `YearDetail.tsx`, `CalendarTable.tsx`, `D19Channel.tsx` (+ `.md`). `package.json` and lockfile: wave 3 only.
 
 ### 8.3 `runwayDefaults` in the rules JSON (D15, rev 3.2)
 OPTIONAL key:
@@ -366,11 +366,11 @@ OPTIONAL key:
 - H39 Refresh shares integers, rounded DOWN per tranche; dossier qualified sales rounded DOWN to 1e-6. [H]
 - H40 Strategy B1 ignores the target: the pedagogical overshoot, labelled. [pedagogy]
 - H41 Horizon 10 years; wait 3 years, anchored PER TRANCHE (R14). [CGP] ACCEPTED (Q2, rev 3.2 anchor).
-- H42 Refresh reference price: ONE explicit CGP input; default = median `currentPricePerShare` of the dossier's RSU lots. [CGP] Pending.
+- H42 Refresh reference price: ONE explicit CGP input at the session date (today's price); the vest price of a tranche follows the price path from it. Default = median `currentPricePerShare` of the dossier's RSU lots. [CGP] Pending.
 - H43 WITHDRAWN (rev 3.2): the 1 January rule for refresh tranches is replaced by their own sellable date (H44).
 - H44 RSU sellable date with no recorded date = vest + 365 days (the plan's 12-month restriction, observed on 29 of 29 populated tranches). [CGP, DATA-BACKED] Specified in the import design §13 (R16).
 
-Status: `pending` for H30, H32, H42; ACCEPTED for H33, H36a/b, H41; DATA-BACKED for H33 and H44; convention for H31-FX, H34, H39, H40. None changes a tax rule.
+Status (doc-only annotation, attempt 4.3): `pending` for H30, H32, H42; ACCEPTED for H33, H36a/b, H41; DATA-BACKED for H33 and H44; convention for H31-FX, H34, H39, H40. The register `hypotheses[]` of `tax-rules-2026.json` carries every entry of this list with status `pending` (the richer statuses above are not in the register). None changes a tax rule.
 
 ### 8.5 Packages (wave 3)
 `recharts@3.11.3`, exact pin. Its peer range (`react`, `react-dom`, `react-is`: `^16–^19`) includes React 19 and the installed `react-is` 17.0.2, so npm forces no change. `react-is` is touched only if the wave-3 suite fails (§13 Q4). No `manualChunks` (decision recorded).
@@ -423,6 +423,7 @@ The review probes are reproduced by the §4.4 script before wave 2 turns them in
 ### 9.4 Aggregates and the row set (rev 3.1 N3; unchanged)
 - **RW-1 totalTaxHorizon (2026–2035 horizon; row set 2026–2028):** 118 119.85 + 31 554.53 + (−1 020.00, the N+1 row 2028) = **148 654.38** (probe); `pendingCsgCarry` = 0.
 - **RW-25 horizon 2 years (rows 2026–2027):** totalTaxHorizon **149 674.38**; `pendingCsgCarry` = the N+1 deduction not realised (1 020.00 in magnitude).
+- **RW-32 (wave 2, H42 reading, non-zero growth).** Reference 200, g = 0.05, session 2026, grant 2027, cliff tranche 30 000. Adopted reading: vest price in 2028 = 200 × 1.05² = 220.50, so 30 000 / 220.50 floors to **136** shares. Rival reading (reference = the vest price of the first refresh year): 200 × 1.05 = 210, floors to 142. Pin 136.
 - maxTmi (RW-1) 45 %; overshootYears (RW-3, RW-5) 0; overshootYears (RW-4) 1 (2029); residualHeldAtEnd (RW-5) 0; blockedStock (RW-5) 400 000 / 400 000 / 400 000 / 100 000 / 0 (2026–2030).
 
 ### 9.5 Span and the window

@@ -1,0 +1,12 @@
+# types.ts
+
+Pure types of the runway module (runway design §3.1, wave 1 subset).
+
+- `Ordering` (`fifo` | `lowAcquisitionFirst`): orders only the lots that share a sale date (D8).
+- `Strategy` (`regular` | `waitLiquidateAll` | `waitThenCapped`): regular sells from the sellable date under the cap; B1 sells at the anchor with the cap ignored; B2 waits to the anchor, then applies the cap.
+- `RefreshInput`: the annual grant value (EUR of vest value, 0 = none) and the reference price (H42).
+- `RunwayParams`: target, ordering, refresh input, horizon (1..15), wait (per tranche), session day.
+- `EngineLot`: the lot as the engine receives it (dossier stored lot or refresh tranche), with its origin.
+- `LedgerEntry`: display-only holdings of a lot, projected sales per year.
+- `SaleTranche`: one projected sale with its reason (`perTypePolicy`, `waiting`, `refreshWindow`, `cap`, `sellable`).
+- `StrategyCalendar`, `RefreshPlan`: outputs of `buildSchedule` and `refreshLots`.

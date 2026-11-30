@@ -11,3 +11,5 @@ Nothing partial is returned.
 
 `pedagogy` (attempt 5.5): `{ concentrationAlertRatio }`, a rate in [0, 1], read by the Diagnostic callout
 through `engine/portfolio.ts` (`isConcentrationAlert`). Editorial, not a tax parameter. Strict like every object.
+
+- `runwayDefaults` (runway design §8.3): OPTIONAL block, `{ horizonYears, waitYears, refreshCadence }`. Absent key: `runwayDefaults` stays undefined (`resolveRules.ts` `runwayDefaultsOf` returns the built-in copy `BUILTIN_RUNWAY_DEFAULTS`). Present key: parsed key by key, a missing key takes its built-in value. Unknown key at any level is a `TaxRulesError`. `refreshCadence` (`grantMonthDay` "MM-DD", `cliffMonths`, `cliffFraction` in (0, 1), `quarterlyTranches` 1..60, `quarterlyMonths`, `sellableDays`); the quarterly fraction is derived, not stored. `schemaVersion` stays 1 (D15 deviation).
