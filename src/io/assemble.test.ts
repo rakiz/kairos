@@ -376,7 +376,7 @@ describe("assembleEtradeImport: the clean dossier (A1, A3, A4)", () => {
     const unvested = mapped.rsuLots.filter((lot) => lot.status === "unvested").length;
     const payroll = mapped.esppLots.filter((lot) => lot.discountTaxedViaPayroll.value === null && lot.discountTaxedViaPayroll.proposal !== null).length;
     expect(counts.fiscal).toBe(grants + unvested + payroll);
-    expect(counts.total).toBe(6);
+    expect(counts.total).toBe(7);
   });
 
   it("gives every default its entry, and no entry to a value the user supplied", async () => {
@@ -384,6 +384,7 @@ describe("assembleEtradeImport: the clean dossier (A1, A3, A4)", () => {
     const defaulted = assemble(mapped, {});
     expect(defaulted.hypotheses.map((entry) => `${entry.field}:${entry.subject}`).sort()).toEqual([
       "availableFromDate:ESPP:2024-09-15",
+      "availableFromDate:G-2001:2024-05-15",
       "availableFromDate:G-2001:2026-05-15",
       "capitalGains:2024",
       "discountTaxedViaPayroll:ESPP:2024-09-15",
@@ -393,7 +394,7 @@ describe("assembleEtradeImport: the clean dossier (A1, A3, A4)", () => {
     const answered = assemble(mapped, {
       isQualified: { "G-2001": true },
       vestPriceByLot: { "G-2001:2026-05-15": 42 },
-      sellableFromByLot: { "G-2001:2026-05-15": "2026-06-01", "ESPP:2024-09-15": "2024-10-01" },
+      sellableFromByLot: { "G-2001:2024-05-15": "2025-05-15", "G-2001:2026-05-15": "2026-06-01", "ESPP:2024-09-15": "2024-10-01" },
       discountTaxedByLot: { "ESPP:2024-09-15": false },
       capitalGainsByYear: { 2024: 10 },
     });
@@ -414,13 +415,16 @@ describe("assembleEtradeImport: the clean dossier (A1, A3, A4)", () => {
     });
   });
 
-  it("keeps the sellable date of the files without an entry, and defaults it per lot kind with one", async () => {
+  it("defaults the released tranche too (blank First Sellable Date, Release Date no longer a source), per lot kind with one", async () => {
     const mapped = await cleanDossierResult();
     const assembled = assemble(mapped, {});
     const released = assembled.lots.find((entry) => entry.lot.id === "G-2001:2024-05-15");
-    expect(released?.lot.availableFromDate).toBe("2024-05-15");
+    expect(released?.lot.availableFromDate).toBe("2025-05-15");
+    expect(assembled.hypotheses).toContainEqual({
+      subject: "G-2001:2024-05-15", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellableRsu,
+    });
     expect(assembled.hypotheses.filter((entry) => entry.field === "availableFromDate").map((entry) => entry.subject).sort())
-      .toEqual(["ESPP:2024-09-15", "G-2001:2026-05-15"]);
+      .toEqual(["ESPP:2024-09-15", "G-2001:2024-05-15", "G-2001:2026-05-15"]);
   });
 
   it("attaches the grant entry to every lot of the grant, and counts it once", async () => {

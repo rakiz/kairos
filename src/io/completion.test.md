@@ -6,4 +6,4 @@ A complete year with no capital gains of its own lands at 0, with the hypothesis
 The A5 block (design-import-completion-ux §8) runs on the clean dossier fixture: every committed lot carries its assembled
 hypotheses; a grant entry is on every lot of its grant (both kinds present); year entries sit on their realized year; the summary
 counts one line per field, the total, the fiscal ones and the dropped lines from the assembled list (no hard-coded counts), and
-the skipped ids; `availableFromByLotKind` pinned to `{RSU: 1, ESPP: 1}` on the clean dossier. The existing summary expectations carry the new fields (zero on an unfilled import).
+the skipped ids; `availableFromByLotKind` pinned on the clean dossier (value and derivation: `completion.test.ts:165`). The existing summary expectations carry the new fields (zero on an unfilled import).

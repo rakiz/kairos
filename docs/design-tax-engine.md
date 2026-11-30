@@ -235,7 +235,7 @@ interface LotCommon {
   currency: string;              // ISO 4217; informative, amounts already EUR (D11)
   shares: number;                // integer > 0 (engine); fractional E*TRADE lot quantities are rounded by the importer before commit (etrade §5.5)
   soldShares: number;            // integer, 0 <= soldShares <= shares, sold before the simulation
-  availableFromDate: string;     // SELLABLE date, blackout-aware: Release Date > First Sellable Date > Transferable Date (etrade §5.2).
+  availableFromDate: string;     // SELLABLE date, blackout-aware: First Sellable Date only, else the importer default (vest + 365 days RSU / purchase date ESPP; etrade §5.2, completion-ux §13).
                                  // Not equal to vestDate/purchaseDate in general; sales before it are rejected. Vest-year income keys on vestDate/purchaseDate.
   performanceBudgetConsumed?: number;   // OPTIONAL, default 0. B2: EUR of PFU-taxed D19 gain already consumed on this lot BEFORE the horizon; finite >= 0
   lossRiskAbsent?: boolean;      // OPTIONAL, default false. D19 exception input (H22)

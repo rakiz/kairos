@@ -91,7 +91,9 @@ Interpretations and assumptions (each cites its design line):
 - Residual with no price and before the horizon: its year gets a realized entry marked incomplete
   (§5.9; a year with only such sales still gets an entry, never a silent gap).
 - A post-horizon residual needs a unique tranche to be kept as a sale; otherwise it is unreconciled (§5.7).
-- A tranche with no blocked row has no sellable date: `manual-required` (§5.2).
+- Sellable date (§5.2): `First Sellable Date` only. A tranche with no blocked row, or a blank `First Sellable Date`,
+  has no mapper value: `manual-required`, and the assembler default applies (vest + 365 days RSU, purchase date ESPP).
+  `Release Date` and `Transferable Date` are validated as headers and as cells but never feed the sellable date.
 - Duplicate key (§2, value conflict rule): a second tranche with the same (grant, vest date) or a second purchase with the
   same date is refused with a conflict and a rejected row; the first row is kept.
 - Rounding (§5.5): nearest integer, half up (100.5 to 101). A lot whose shares round below 1, or whose

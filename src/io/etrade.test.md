@@ -35,6 +35,9 @@ is fabricated: one grant of three tranches, a holding of 80 unvested shares, one
 - Snapshot (§5.4): the alternative chosen by its identity (the primary reported per grant); an identity that
   matches neither view rejects both, naming the expected identities.
 - `dropped` echoed unchanged (W14).
+- Sellable guards (etrade §5.2): `Release Date` and `Transferable Date` feed no sellable date, only the header and cell
+  guards: a Blocked row whose `Release Date` cell is unparseable is rejected with its row number; a Blocked sheet missing
+  the `Release Date` column is rejected as a view naming it.
 
 - §5.6 controls: G&L Summary quantity and gain (pass, fail); the unvested Overall Total (pass, fail); the
   per-tranche `within quantity` check, including an over-sold tranche; the integer-sum control on an integral

@@ -113,13 +113,13 @@ Dates are parsed by a strict regex, then `isIsoDate` (src/util/guards.ts). An un
 Priority: (1) `Market Value at Release` of the tranche (holding sheets, vested tranches); (2) `Vest Date FMV` of a G&L row with `Plan Type` = `RS` on the same (grant, vest date); ESPP rows are never a source (W3); (3) `Taxable Gain` ÷ tranche quantity; (4) none → `manual-required`. Unvested tranches have no vest price yet: `proposal` = canonical account price (§5.3), `value` empty, blocking until accepted or edited (§7.4, item 7b). The three sources agreed on every vested tranche checked during design; disagreement above one centime per share is a reconciliation warning.
 > *SUPERSEDED (2026-11-30) : see docs/design-import-completion-ux.md §11 — defaults + notice replace forced acceptance/manual entry for vestPricePerShare.*
 
-### 5.2 Availability and vesting year (B3, R2-B5, Q2) — ALREADY APPLIED in HEAD 24aad58: verify only
+### 5.2 Availability and vesting year (B3, R2-B5, Q2) — amended 2026-11-30: sellable chain
 
 Two dates, two roles:
-- `availableFromDate` = the date the shares become sellable. Importer precedence: `Release Date` > `First Sellable Date` > `Transferable Date` > unknown → `manual-required`, blocking (the value must be entered).
+- `availableFromDate` = the date the shares become sellable. Importer precedence: `First Sellable Date` only (populated → imported; blank → no mapper value, the assembler default applies: vest + 365 days for RSU, purchase date for ESPP, design-import-completion-ux §13). `Release Date` is not a sellable fact: on the real Blocked sheets it equals the vest date on 25/25 still-blocked rows (gap 0). Data basis: design-runway.md §2.1 (First Sellable = vest + 365 on 29 of 29 populated tranches, 15 + 14; blanks 10 + 17). `Transferable Date` is not in the chain.
 - The income year is keyed on the acquisition date, never on `availableFromDate`: `acquisitionYear` = year of `vestDate` (RSU) or `purchaseDate` (ESPP).
 
-Already in the code (verify only, no change to make):
+Still in the code (unchanged by the sellable amendment):
 - `validate.ts:31–33` (`lotDates`): `availableFromDate` is checked as an ISO date only. The equality with the vest or purchase date was removed in 24aad58 (HEAD), for both kinds.
 - `validate.ts:118`: a sale before `availableFromDate` is still rejected.
 - `year.ts:20–22` (`acquisitionYear`): income year = vest or purchase year; used at `year.ts:58`.

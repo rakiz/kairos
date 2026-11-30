@@ -590,9 +590,7 @@ interface BlockedRow {
   vestDate: string;
   blocked: number;
   marketValue: number | null;
-  release: string | null;
   firstSellable: string | null;
-  transferable: string | null;
 }
 
 interface UnvestedGrant {
@@ -626,7 +624,7 @@ function blockedRow(table: Table, row: Row): BlockedRow | null {
   const transferable = parseDate(field(table, row, "transferable date"));
   const valid = grant !== null && typeof vestDate === "string" && typeof blocked === "number" && marketValue !== undefined && release !== undefined && firstSellable !== undefined && transferable !== undefined;
   if (!valid) return null;
-  return { grant, vestDate, blocked, marketValue: marketValue ?? null, release, firstSellable, transferable };
+  return { grant, vestDate, blocked, marketValue: marketValue ?? null, firstSellable };
 }
 
 function parseBlockedSheet(workbook: XlsxWorkbook, ctx: Context, view: HoldingView): void {
@@ -842,16 +840,13 @@ function priceTracked(value: number | null): Tracked<number> {
   return { value, proposal: null, status: "derived", source: "Blocked / Unvested: Est. Market Value ÷ quantity (§5.3)" };
 }
 
+// First Sellable Date only: Release Date equals the vest date on every still-blocked row of the real exports, so it
+// carries no sellable information. A blank cell yields no mapper value and the assembler's per-kind default applies.
 function sellableOf(tranche: Tranche, holding: HoldingView | null): Tracked<string> {
   const row = holding?.blocked.find((blocked) => blocked.grant === tranche.grant && blocked.vestDate === tranche.vestDate);
-  const sources: [string | null, string][] = [
-    [row?.release ?? null, "Blocked!Release Date"],
-    [row?.firstSellable ?? null, "Blocked!First Sellable Date"],
-    [row?.transferable ?? null, "Blocked!Transferable Date"],
-  ];
-  const found = sources.find(([value]) => value !== null);
-  if (found === undefined) return { value: null, proposal: null, status: "manual-required", source: "no sellable date in any view (§5.2)" };
-  return { value: found[0], proposal: null, status: "imported", source: found[1] };
+  const value = row?.firstSellable ?? null;
+  if (value === null) return { value: null, proposal: null, status: "manual-required", source: "Blocked!First Sellable Date blank (§5.2): assembler default applies" };
+  return { value, proposal: null, status: "imported", source: "Blocked!First Sellable Date" };
 }
 
 function vestPriceOf(

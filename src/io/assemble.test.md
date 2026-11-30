@@ -18,7 +18,8 @@ clean dossier of the acceptance tests (`__fixtures__/cleanDossier.ts`).
   unpriced pre-horizon part; `committedLots` excludes a lot with a blocking gap.
 - Acceptance: A1 (the clean dossier opens the gate with zero manual input and names its fiscal defaults), A3
   (every default has its entry, none has an entry for a value the user supplied), A4 (the sellable date of the
-  files has no entry, the fallback has one) and the attachment of the grant entry to every lot of its grant.
+  files has no entry, the fallback has one; the released tranche of the fixture has a blank First Sellable Date, so it
+  defaults to vest + 365 days, not its Release Date) and the attachment of the grant entry to every lot of its grant.
 - `performanceBudgetConsumedOf` (engine reuse): zero when the sale is not above the vest price; capped at the
   performance budget (`performanceMultiple` x performance) when the gain is larger.
 - `nonSimulableLots`: the USD (non-EUR) lot is listed, the EUR lot is not (B6).

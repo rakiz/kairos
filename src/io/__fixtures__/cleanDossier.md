@@ -18,7 +18,7 @@ What it carries, and why:
   zero manual input (A1);
 - the ESPP purchase's contribution is not an employee one, so the mapper proposes the payroll taxation of the
   discount (g) and the proposal is applied as a default;
-- the blocked view dates the vested tranche (a release date) and dates nothing for the unvested one: the sellable
-  date of the unvested tranche falls back to its acquisition date (e);
+- the blocked view dates the vested tranche (a release date, not a sellable fact) and dates nothing for the unvested one:
+  both sellable dates have no First Sellable Date and fall back to vest + 365 days (e);
 - the account price (2 000 / 50 = 40) comes from the holding views, which agree;
 - the tax collection shares are zero, so the sell-to-cover control passes without a sell-to-cover line.

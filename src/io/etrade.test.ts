@@ -151,7 +151,7 @@ describe("mapEtradeWorkbooks: default scenario", () => {
       ["2024-05-15", 80, 0, "unvested"],
     ]);
     expect(tranche(result, "2022-05-15").vestPricePerShare).toMatchObject({ value: 30, status: "imported" });
-    expect(tranche(result, "2023-05-15").sellableFromDate).toMatchObject({ value: "2023-05-15", source: "Blocked!Release Date" });
+    expect(tranche(result, "2023-05-15").sellableFromDate).toMatchObject({ value: null, status: "manual-required" });
     expect(tranche(result, "2024-05-15").sellableFromDate).toMatchObject({ value: "2025-05-15", source: "Blocked!First Sellable Date" });
     expect(tranche(result, "2024-05-15").vestPricePerShare).toMatchObject({ value: null, proposal: 40, status: "manual-required" });
     expect(tranche(result, "2022-05-15").currentPricePerShare).toMatchObject({ value: 40, status: "derived" });
@@ -235,6 +235,21 @@ describe("mapEtradeWorkbooks: header rows and views (§7.3)", () => {
     const result = await mapWith({ holdingStatus: [holdingBlockedSheet(BLOCKED_ROWS)] });
     expect(result.rejected).toContainEqual(expect.objectContaining({ view: "holding", sheet: "Unvested" }));
     expect(result.rsuLots.map((lot) => lot.vestDate)).toEqual(["2022-05-15", "2023-05-15", "2024-05-15"]);
+  });
+
+  it("rejects the Blocked row whose Release Date cell is unparseable, and keeps the other rows", async () => {
+    const bad: LayoutRow[] = [{ ...BLOCKED_ROWS[0], "Release Date": "soon" }, ...BLOCKED_ROWS.slice(1)];
+    const result = await mapWith({ holdingStatus: [holdingBlockedSheet(bad), holdingUnvestedSheet(UNVESTED_ROWS)] });
+    expect(result.rejected).toContainEqual(expect.objectContaining({ view: "holding", sheet: "Blocked", rowNumber: 2 }));
+    expect(tranche(result, "2022-05-15").sellableFromDate).toMatchObject({ value: null, status: "manual-required" });
+  });
+
+  it("rejects the Blocked view naming a missing Release Date column", async () => {
+    const sheet = holdingBlockedSheet(BLOCKED_ROWS);
+    sheet.rows[0].cells = sheet.rows[0].cells.map((cell) => (cell.value === "Release Date" ? { ...cell, value: "Release" } : cell));
+    const result = await mapWith({ holdingStatus: [sheet, holdingUnvestedSheet(UNVESTED_ROWS)] });
+    expect(result.rejected).toContainEqual(expect.objectContaining({ view: "holding", sheet: "Blocked", reason: expect.stringContaining("release date") }));
+    expect(tranche(result, "2024-05-15").sellableFromDate).toMatchObject({ value: null, status: "manual-required" });
   });
 
   it("rejects the benefit view when the file is not provided, the other views continue", async () => {

@@ -162,7 +162,7 @@ describe("commitPayload and summaryOf on the clean dossier (A5)", () => {
   it("counts one line per field and kind, the fiscal ones and the dropped lines, from the assembled list", async () => {
     const { assembled, payload, mapped } = await clean();
     const summary = summaryOf(payload, [], mapped.rejected.length + mapped.conflicts.length);
-    expect(summary.availableFromByLotKind).toEqual({ RSU: 1, ESPP: 1 });
+    expect(summary.availableFromByLotKind).toEqual({ RSU: 2, ESPP: 1 });
     const countOf = (field: string, kind: string) => assembled.hypotheses.filter((entry) => entry.field === field && entry.kind === kind).length;
     expect(summary.hypothesisByField).toEqual({
       isQualified: { hypothese: countOf("isQualified", "hypothese"), propose: countOf("isQualified", "propose") },
@@ -174,7 +174,7 @@ describe("commitPayload and summaryOf on the clean dossier (A5)", () => {
       discountTaxedViaPayroll: { hypothese: countOf("discountTaxedViaPayroll", "hypothese"), propose: countOf("discountTaxedViaPayroll", "propose") },
     });
     expect(summary.hypothesisByField.vestPricePerShare).toEqual({ hypothese: 0, propose: 1 });
-    expect(summary.hypothesisByField.availableFromDate).toEqual({ hypothese: 2, propose: 0 });
+    expect(summary.hypothesisByField.availableFromDate).toEqual({ hypothese: 3, propose: 0 });
     expect(summary.hypothesisCount).toBe(assembled.hypotheses.length);
     const perKind = Object.values(summary.hypothesisByField).flatMap((kinds) => Object.values(kinds));
     expect(summary.hypothesisCount).toBe(perKind.reduce((total, count) => total + count, 0));

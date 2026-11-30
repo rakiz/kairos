@@ -67,7 +67,7 @@ const RS_ROWS: LayoutRow[] = [
   { "Record Type": "Event", "Grant Number": "G-2001", "Event Type": "Shares sold", Date: "02-NOV-2024", "Qty. or Amount": 40 },
 ];
 
-// The blocked view: the vested tranche is released, the unvested one is dated by nothing (e applies).
+// The blocked view: neither tranche has a First Sellable Date, so both fall back to vest + 365 days (e applies); the vested tranche keeps its Release Date, which is not a sellable source.
 const BLOCKED_ROWS: LayoutRow[] = [
   {
     "Record Type": "unexercisedgrant", "Grant Number": "G-2001", "Vest Date": "15-MAY-2024", "Release Date": "15-MAY-2024",
