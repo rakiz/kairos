@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { EtradeImportResult, Tracked } from "../../io/etrade";
 import type { SheetRecognition } from "../../io/recognise";
-import { buildXlsx, benefitEsppSheet, benefitRestrictedSheet, glExpandedSheet, layoutSheet, type LayoutRow } from "../../io/__fixtures__/xlsxWriter";
+import { buildXlsx, benefitEsppSheet, benefitRestrictedSheet, glExpandedSheet, holdingBlockedSheet, holdingUnvestedSheet, layoutSheet, type LayoutRow } from "../../io/__fixtures__/xlsxWriter";
 import EtradeImportView from "./EtradeImportView";
 import { createFxStore } from "../../fx/store";
+import { DEMO_LOTS } from "../../data/demo";
 import TrackedCell from "./TrackedCell";
 import HeaderMapping from "./HeaderMapping";
 import SnapshotSelector from "./SnapshotSelector";
@@ -102,7 +103,7 @@ describe("ChecksReport (§7.4 step 5)", () => {
   });
 });
 
-describe("EtradeImportView (happy path, fabricated workbooks)", () => {
+describe("EtradeImportView (per-field import, fabricated workbooks)", () => {
   const RS_ROWS: LayoutRow[] = [
     { "Record Type": "Grant", "Grant Number": "G-1001", "Grant Date": "15-MAR-2021", "Granted Qty.": 100 },
     { "Record Type": "Vest Schedule", "Grant Number": "G-1001", "Vest Date": "05/15/2022", "Granted Qty.": 100 },
@@ -112,25 +113,77 @@ describe("EtradeImportView (happy path, fabricated workbooks)", () => {
     return new File([(await buildXlsx({ sheets })) as BlobPart], name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   }
 
-  it("shows the privacy notice, classifies the dropped files and renders the USD lots", async () => {
+  // The drop target of one field, found by its region name.
+  function fieldInput(field: string): HTMLInputElement {
+    return within(screen.getByRole("region", { name: `Champ ${field}` })).getByLabelText(/Choisir/, { selector: "input" }) as HTMLInputElement;
+  }
+
+  it("shows the privacy notice once, fills the two required fields and renders the USD lots", async () => {
     render(<EtradeImportView fx={previewFx()} />);
-    expect(screen.getByText(PRIVACY)).toBeInTheDocument();
-    const input = screen.getByLabelText("Choisir des fichiers", { selector: "input" }) as HTMLInputElement;
-    const files = [await fileOf("export-gl.xlsx", [glExpandedSheet([])]), await fileOf("export-rs.xlsx", [benefitEsppSheet([]), benefitRestrictedSheet(RS_ROWS)])];
-    fireEvent.change(input, { target: { files } });
+    expect(screen.getAllByText(PRIVACY)).toHaveLength(1);
+    fireEvent.change(fieldInput("G&L étendu"), { target: { files: [await fileOf("export-gl.xlsx", [glExpandedSheet([])])] } });
     expect(await screen.findByText("Reconnu : G&L étendu (principal)")).toBeInTheDocument();
-    expect((await screen.findAllByText("Historique des avantages")).length).toBeGreaterThan(0);
+    fireEvent.change(fieldInput("Historique des avantages"), { target: { files: [await fileOf("export-rs.xlsx", [benefitEsppSheet([]), benefitRestrictedSheet(RS_ROWS)])] } });
+    expect(await screen.findByText("Reconnu : Historique des avantages")).toBeInTheDocument();
     expect(await screen.findByText(/non simulable tant que non converti/)).toBeInTheDocument();
     expect((await screen.findAllByText("G-1001")).length).toBeGreaterThan(0);
   });
 
-  it("asks for the view of an unknown file and accepts the user's choice", async () => {
+  it("rejects a benefit file in the G&L field, names the view it looks like, and keeps the report gated", async () => {
     render(<EtradeImportView fx={previewFx()} />);
-    const input = screen.getByLabelText("Choisir des fichiers", { selector: "input" }) as HTMLInputElement;
-    fireEvent.change(input, { target: { files: [await fileOf("mystery.xlsx", [layoutSheet("Notes", ["Note"], [{ Note: "free" }])])] } });
+    fireEvent.change(fieldInput("G&L étendu"), { target: { files: [await fileOf("export-rs.xlsx", [benefitEsppSheet([]), benefitRestrictedSheet(RS_ROWS)])] } });
+    expect(await screen.findByText(/Ressemble à « Historique des avantages »/)).toBeInTheDocument();
+    expect(screen.getByText(/Ajoutez au moins le G&L étendu/)).toBeInTheDocument();
+    expect(screen.queryByText(/non simulable tant que non converti/)).not.toBeInTheDocument();
+  });
+
+  it("sets a collapsed G&L aside in the G&L field, as never read, and keeps the report gated", async () => {
+    render(<EtradeImportView fx={previewFx()} />);
+    const collapsed = layoutSheet("G&L_Collapsed", ["Record Type", "Plan Type", "Quantity", "Date Sold", "Capital Gains Status"], []);
+    fireEvent.change(fieldInput("G&L étendu"), { target: { files: [await fileOf("G&L_Collapsed.xlsx", [collapsed])] } });
+    expect(await screen.findByText(/Écarté, jamais lu/)).toBeInTheDocument();
+    expect(screen.getByText(/Ajoutez au moins le G&L étendu/)).toBeInTheDocument();
+  });
+
+  it("rejects an unknown file with the format message in the field it was dropped on", async () => {
+    render(<EtradeImportView fx={previewFx()} />);
+    fireEvent.change(fieldInput("Historique des avantages"), { target: { files: [await fileOf("mystery.xlsx", [layoutSheet("Notes", ["Note"], [{ Note: "free" }])])] } });
     expect(await screen.findByText(/Format non reconnu/)).toBeInTheDocument();
-    const select = screen.getByRole("combobox", { name: /Vue/ });
-    fireEvent.change(select, { target: { value: "gl" } });
-    expect(select).toHaveValue("gl");
+  });
+
+  it("admits two holding files and a benefit-type cross-check to the snapshot field, and caps a third holding file", async () => {
+    render(<EtradeImportView fx={previewFx()} />);
+    const holding = () => [holdingBlockedSheet([]), holdingUnvestedSheet([])];
+    fireEvent.change(fieldInput("Instantané de détention"), {
+      target: { files: [await fileOf("b-alt.xlsx", holding()), await fileOf("a-main.xlsx", holding())] },
+    });
+    expect(await screen.findByText("Reconnu : Détention, instantané alternatif")).toBeInTheDocument();
+    expect(await screen.findByText("Reconnu : Détention, instantané principal")).toBeInTheDocument();
+    fireEvent.change(fieldInput("Instantané de détention"), {
+      target: { files: [await fileOf("c-third.xlsx", holding()), await fileOf("type.xlsx", [benefitRestrictedSheet(RS_ROWS)])] },
+    });
+    expect(await screen.findByText(/Limite atteinte/)).toBeInTheDocument();
+    expect(await screen.findByText("Reconnu : Contrôle croisé par type d'avantage")).toBeInTheDocument();
+  });
+});
+
+describe("CasTypeButton (the « cas type » action)", () => {
+  it("loads the demo at once when the dossier is empty, and says so on the screen", () => {
+    const loadDemo = vi.fn();
+    render(<EtradeImportView fx={previewFx()} demo={{ lotCount: 0, loadDemo }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Charger le cas type" }));
+    expect(loadDemo).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent(`Cas type chargé — ${DEMO_LOTS.length} lots. Consultez l'onglet Diagnostic.`);
+  });
+
+  it("asks for confirmation before replacing a filled dossier", () => {
+    const loadDemo = vi.fn();
+    render(<EtradeImportView fx={previewFx()} demo={{ lotCount: 3, loadDemo }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Remplacer par le cas type" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(loadDemo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remplacer par le cas type" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer le remplacement" }));
+    expect(loadDemo).toHaveBeenCalledTimes(1);
   });
 });

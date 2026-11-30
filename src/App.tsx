@@ -10,11 +10,11 @@ import { createFxStore } from "./fx/store";
 import { useFxRates } from "./hooks/useFxRates";
 import { usePortfolio } from "./hooks/usePortfolio";
 
-// Import sits after Diagnostic: it feeds the dossier that Diagnostic reads.
-const TABS = ["Diagnostic", "Import", "Runway", "Comparateur", "Scénarios"] as const;
+// Import leads the flow: it feeds the dossier that the later tabs read.
+const TABS = ["Import", "Diagnostic", "Runway", "Comparateur", "Scénarios"] as const;
 type Tab = (typeof TABS)[number];
 
-// The only clock read of the app: the FX day is fixed at mount (the store takes it once).
+// The FX day is read once at mount and fixed for the session: the FX store takes it once.
 function localIsoToday(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -34,7 +34,7 @@ const SECTION_TITLE = "mt-3 mb-4 font-serif text-display font-normal tracking-[-
 const KICKER = "m-0 font-sans text-label font-semibold tracking-[0.14em] text-ink-muted uppercase";
 
 export default function App({ todayIso }: { todayIso?: string } = {}) {
-  const [activeTab, setActiveTab] = useState<Tab>("Diagnostic");
+  const [activeTab, setActiveTab] = useState<Tab>("Import");
   // Held here, not in the Diagnostic tab, so the dossier survives a tab switch.
   const portfolio = usePortfolio();
   // Created once: the store's day (`todayIso`) is fixed at mount, and tests inject it through the prop.
@@ -98,6 +98,7 @@ export default function App({ todayIso }: { todayIso?: string } = {}) {
             <section className="col-span-12">
               <EtradeImportView
                 fx={fx}
+                demo={{ lotCount: portfolio.lots.length, loadDemo: portfolio.resetDemo }}
                 completionSlot={(state) => (
                   <ImportCompletion
                     result={state.result}

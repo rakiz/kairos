@@ -1,25 +1,36 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import App from "./App";
+import { PRIVACY_NOTICE } from "./io/importInput";
 
 describe("App", () => {
-  it.each(["Diagnostic", "Runway", "Comparateur", "Scénarios"])(
-    "renders the permanent non-advice disclaimer on the %s tab",
+  it.each(["Import", "Diagnostic", "Runway", "Comparateur", "Scénarios"])(
+    "renders the permanent non-advice disclaimer and selects the %s tab on click",
     (tab) => {
       render(<App />);
       fireEvent.click(screen.getByRole("button", { name: tab }));
+      expect(screen.getByRole("button", { name: tab })).toHaveAttribute("aria-current", "page");
       expect(screen.getByRole("note")).toHaveTextContent(/ne constitue ni un conseil en investissement/i);
     },
   );
 
-  it("mounts the import view on the Import tab", () => {
+  it("lists the modules in the order Import, Diagnostic, Runway, Comparateur, Scénarios", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    expect(screen.getByText("Les fichiers restent dans votre navigateur. La conversion FX des prix affichés envoie seulement la paire de devises et les dates (ni montant ni identité) à frankfurter.dev.")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Modules" });
+    const labels = within(nav)
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(labels).toEqual(["Import", "Diagnostic", "Runway", "Comparateur", "Scénarios"]);
   });
 
-  it("shows the empty dossier with the demo action by default", () => {
+  it("mounts the import view by default, since Import is the first tab", () => {
     render(<App />);
+    expect(screen.getByText(PRIVACY_NOTICE)).toBeInTheDocument();
+  });
+
+  it("shows the empty dossier with the demo action on the Diagnostic tab", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Diagnostic" }));
     expect(screen.getByText(/Aucun lot saisi/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Charger le cas type" })).toBeInTheDocument();
   });
@@ -34,8 +45,8 @@ describe("App", () => {
 
   it("marks only the active tab with the underline that is drawn (after:right-0)", () => {
     render(<App />);
-    const active = screen.getByRole("button", { name: "Diagnostic" });
-    const inactive = screen.getByRole("button", { name: "Runway" });
+    const active = screen.getByRole("button", { name: "Import" });
+    const inactive = screen.getByRole("button", { name: "Diagnostic" });
     expect(active).toHaveClass("after:right-0");
     expect(active).not.toHaveClass("after:right-full");
     expect(inactive).toHaveClass("after:right-full");

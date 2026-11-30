@@ -44,7 +44,7 @@ Implemented as of attempt 5.3. The file is the source of truth; this section des
 - `nav` with `aria-label="Modules"`, `border-b border-hair`, links separated by `gap-8`.
 - Label: `font-sans text-label uppercase tracking-[0.14em] text-ink-muted`; active `text-ink` with a 2 px ink underline (`after:` pseudo-element).
 - Hover: underline draws from left (CSS transition on `right`). No pill, no filled background.
-- Labels: Diagnostic, Runway, Comparateur, Scénarios (SPEC names, App.tsx:4). Keyboard: standard `button`/`a` focus ring, 2 px ink outline offset 3 px.
+- Labels, in order: Import, Diagnostic, Runway, Comparateur, Scénarios (SPEC names, src/App.tsx:14). Keyboard: standard `button`/`a` focus ring, 2 px ink outline offset 3 px.
 - State-based switching, no router (SPEC Constraints).
 
 ### 2.3 LotTable

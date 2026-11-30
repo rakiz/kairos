@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from "react";
 import { readXlsx, XlsxError } from "../../io/xlsx";
-import { PRIVACY_NOTICE, type IngestedFile } from "../../io/importInput";
+import type { IngestedFile } from "../../io/importInput";
 
 // Reads the dropped files in the browser. A reader failure becomes a per-file error row, never a thrown error.
 async function readOne(file: File): Promise<Omit<IngestedFile, "id">> {
@@ -14,12 +14,16 @@ async function readOne(file: File): Promise<Omit<IngestedFile, "id">> {
 }
 
 interface FileIngestProps {
+  // Name of the field this drop target feeds (the region's accessible name).
+  label: string;
+  multiple: boolean;
   onRead: (files: Omit<IngestedFile, "id">[]) => void;
 }
 
 const ACTION = "cursor-pointer border-b border-ink pb-px font-sans text-label font-semibold tracking-[0.14em] text-ink uppercase";
 
-export default function FileIngest({ onRead }: FileIngestProps) {
+// One drop target of one import field (§7.4 step 1). Recognition and admission to the field are done by the caller.
+export default function FileIngest({ label, multiple, onRead }: FileIngestProps) {
   const [dragging, setDragging] = useState(false);
 
   async function receive(list: FileList | null) {
@@ -34,15 +38,13 @@ export default function FileIngest({ onRead }: FileIngestProps) {
   }
 
   return (
-    <section aria-label="Fichiers E*TRADE" className={`border border-dashed px-6 py-8 ${dragging ? "border-ink" : "border-hair"}`}
+    <section aria-label={label} className={`mt-2 border border-dashed px-6 py-5 ${dragging ? "border-ink" : "border-hair"}`}
       onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}>
-      <p className="font-serif text-deck italic text-ink">Déposez les exports E*TRADE (fichiers .xlsx).</p>
-      <p className="mt-2 font-serif text-note text-ink-muted">{PRIVACY_NOTICE}</p>
-      <label className={`mt-4 inline-block ${ACTION}`}>
-        Choisir des fichiers
-        <input type="file" accept=".xlsx" multiple className="sr-only"
+      <label className={`inline-block ${ACTION}`}>
+        {multiple ? "Choisir des fichiers" : "Choisir un fichier"}
+        <input type="file" accept=".xlsx" multiple={multiple} className="sr-only"
           onChange={(event) => void receive(event.target.files)} />
       </label>
     </section>

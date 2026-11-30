@@ -35,6 +35,7 @@ function stubRates(today: { effective: string; rate: number } = { effective: TOD
 
 function loadDemo() {
   render(<App todayIso={TODAY} />);
+  fireEvent.click(screen.getByRole("button", { name: "Diagnostic" }));
   fireEvent.click(screen.getByRole("button", { name: "Charger le cas type" }));
 }
 
@@ -133,6 +134,7 @@ describe("Diagnostic with the demo dossier", () => {
 
   it("refuses an ESPP lot taxed via payroll when the context does not exclude it from gross income", () => {
     render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Diagnostic" }));
     fireEvent.click(screen.getByRole("button", { name: "Ajouter un lot" }));
     fireEvent.change(screen.getByLabelText("Type"), { target: { value: "ESPP" } });
     fireEvent.change(screen.getByLabelText("Libellé"), { target: { value: "ESPP test" } });

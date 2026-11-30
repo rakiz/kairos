@@ -1,7 +1,7 @@
 // French copy and the file-to-input pipeline of the E*TRADE import view (design-etrade-import §7.4 steps 1 to 6).
 // Pure: no DOM, no file access.
 
-import { recogniseFile, type FileRecognition, type ViewSlot } from "./recognise";
+import { recogniseFile, type DroppedReason, type FileRecognition, type ViewSlot } from "./recognise";
 import type { EtradeInput, FieldStatus } from "./etrade";
 import type { XlsxWorkbook } from "./xlsx";
 
@@ -66,27 +66,138 @@ export function todayIso(now: Date = new Date()): string {
 
 export type Roles = Record<number, ViewSlot | null>;
 
-// Default roles (order-independent): the files are visited by name, so the same files give the same roles whichever
-// order they arrive in. A file with one candidate takes it (a slot taken once); the two holding candidates go to the
-// first and second holding file by name; a set-aside file (dropped) or an unknown file stays unassigned.
-export function defaultRoles(files: IngestedFile[]): Roles {
-  const roles: Roles = {};
-  const taken = new Set<ViewSlot>();
-  let holdingCount = 0;
-  const ordered = files.filter((file) => file.workbook !== undefined).sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : left.id - right.id));
-  for (const file of ordered) {
-    const { candidates } = recogniseFile(file.name, file.workbook as XlsxWorkbook);
-    const isHolding = candidates.length === 2 && candidates.includes("holdingStatus") && candidates.includes("byStatus");
-    if (isHolding) {
-      roles[file.id] = holdingCount === 0 ? "holdingStatus" : holdingCount === 1 ? "byStatus" : null;
-      holdingCount += 1;
-      continue;
-    }
-    const only = candidates.length === 1 ? candidates[0] : null;
-    roles[file.id] = only !== null && !taken.has(only) ? only : null;
-    if (only !== null) taken.add(only);
+export type Field = "gl" | "benefit" | "snapshot";
+
+export const FIELD_LABEL: Record<Field, string> = {
+  gl: "G&L étendu",
+  benefit: "Historique des avantages",
+  snapshot: "Instantané de détention",
+};
+
+export const FIELD_HINT: Record<Field, string> = {
+  gl: "Export G&L_Expanded (une feuille G&L étendue).",
+  benefit: "Export BenefitHistory (feuilles ESPP et Restricted Stock).",
+  snapshot: "Détention : jusqu'à 2 instantanés (feuilles Blocked et Unvested), et au plus 1 contrôle croisé par type d'avantage.",
+};
+
+// Why a file is not admitted to a field. Each rejection is visible and the file never enters the mapper input.
+export type FieldReject =
+  | { kind: "unreadable"; error: { kind: string; path: string } }
+  | { kind: "unrecognised" }
+  | { kind: "wrong-view"; detected: ViewSlot[] }
+  | { kind: "set-aside"; reason: DroppedReason }
+  | { kind: "snapshot-full"; cap: "pair" | "benefitType" }
+  | { kind: "replaced" };
+
+export type FieldVerdict = { accepted: true } | { accepted: false; reason: FieldReject };
+
+// One file in one field. `reject` is null when the file is admitted to the field.
+export interface FieldEntry {
+  field: Field;
+  file: IngestedFile;
+  reject: FieldReject | null;
+}
+
+const FIELD_VIEWS: Record<Field, ViewSlot[]> = {
+  gl: ["gl"],
+  benefit: ["benefit"],
+  snapshot: ["holdingStatus", "byStatus", "holdingBenefitType"],
+};
+
+// The field gate (design-etrade-import §7.4 step 1): a file is admitted only when its recognised views include one of
+// the field's views. Set-aside and unknown files are never routed to another field. Pure: no DOM.
+export function fieldAccepts(field: Field, file: IngestedFile): FieldVerdict {
+  if (file.error !== undefined) return { accepted: false, reason: { kind: "unreadable", error: file.error } };
+  if (file.workbook === undefined) return { accepted: false, reason: { kind: "unrecognised" } };
+  const recognition = recogniseFile(file.name, file.workbook);
+  if (recognition.dropped !== null) return { accepted: false, reason: { kind: "set-aside", reason: recognition.dropped } };
+  if (recognition.candidates.length === 0) return { accepted: false, reason: { kind: "unrecognised" } };
+  if (recognition.candidates.some((slot) => FIELD_VIEWS[field].includes(slot))) return { accepted: true };
+  return { accepted: false, reason: { kind: "wrong-view", detected: recognition.candidates } };
+}
+
+// Snapshot family caps: at most 2 holding files (Blocked + Unvested) and 1 benefit-type cross-check.
+const SNAPSHOT_CAPS = { pair: 2, benefitType: 1 } as const;
+
+// "pair" = the holding file (holdingStatus + byStatus); "benefitType" = the holding-by-benefit-type cross-check.
+export function snapshotKindOf(file: IngestedFile): "pair" | "benefitType" {
+  const candidates = file.workbook === undefined ? [] : recogniseFile(file.name, file.workbook).candidates;
+  return candidates.includes("holdingBenefitType") ? "benefitType" : "pair";
+}
+
+// Admits one file to a field. G&L and benefit hold one file: an admitted file replaces the previous one (latest wins),
+// and the replaced file stays listed as « Remplacé ».
+// The snapshot field admits up to its caps; a rejected file stays listed with its reason.
+function admitOne(entries: FieldEntry[], field: Field, file: IngestedFile): FieldEntry[] {
+  const verdict = fieldAccepts(field, file);
+  if (!verdict.accepted) return [...entries, { field, file, reject: verdict.reason }];
+  if (field === "snapshot") {
+    const kind = snapshotKindOf(file);
+    const admitted = entries.filter((entry) => entry.field === "snapshot" && entry.reject === null && snapshotKindOf(entry.file) === kind);
+    const reject: FieldReject | null = admitted.length >= SNAPSHOT_CAPS[kind] ? { kind: "snapshot-full", cap: kind } : null;
+    return [...entries, { field, file, reject }];
   }
+  const kept = entries.map((entry): FieldEntry => (entry.field === field && entry.reject === null ? { ...entry, reject: { kind: "replaced" } } : entry));
+  return [...kept, { field, file, reject: null }];
+}
+
+export function admitFiles(entries: FieldEntry[], field: Field, files: IngestedFile[]): FieldEntry[] {
+  return files.reduce<FieldEntry[]>((current, file) => admitOne(current, field, file), entries);
+}
+
+const REJECT_LABEL: Record<Exclude<FieldReject["kind"], "unreadable" | "set-aside" | "snapshot-full">, string> = {
+  unrecognised: "Format non reconnu : ce fichier n'est pas un export E*TRADE attendu.",
+  "wrong-view": "ce fichier n'entre pas dans ce champ.",
+  replaced: "Remplacé par un fichier plus récent.",
+};
+
+const SNAPSHOT_FULL_LABEL: Record<"pair" | "benefitType", string> = {
+  pair: "Limite atteinte : 2 instantanés de détention au plus.",
+  benefitType: "Limite atteinte : 1 contrôle croisé par type d'avantage au plus.",
+};
+
+const SET_ASIDE_LABEL: Record<DroppedReason, string> = {
+  "subset-of-expanded": "sous-ensemble d'une vue étendue",
+  "cross-check-only": "G&L réduit, contrôle croisé uniquement",
+};
+
+// The status line of one file in its field, as words. An admitted file shows the view it takes (`roles`).
+export function entryStatus(entry: FieldEntry, roles: Roles): string {
+  const reject = entry.reject;
+  if (reject === null) {
+    const slot = roles[entry.file.id];
+    return slot ? `Reconnu : ${VIEW_LABEL[slot]}` : "Reconnu";
+  }
+  if (reject.kind === "unreadable") return `Lecture impossible : ${XLSX_ERROR_LABEL[reject.error.kind] ?? "erreur de lecture"} (${reject.error.path})`;
+  if (reject.kind === "set-aside") return `Écarté, jamais lu : ${SET_ASIDE_LABEL[reject.reason]}.`;
+  if (reject.kind === "wrong-view") return `Ressemble à « ${reject.detected.map((slot) => VIEW_LABEL[slot]).join(" ou ")} » : ${REJECT_LABEL["wrong-view"]}`;
+  if (reject.kind === "snapshot-full") return SNAPSHOT_FULL_LABEL[reject.cap];
+  return REJECT_LABEL[reject.kind];
+}
+
+// Roles of the admitted files, derived from their fields. The snapshot pair goes to principal then alternatif by name
+// (order-independent: the same files give the same roles whichever order they arrive in).
+export function rolesOf(entries: FieldEntry[]): Roles {
+  const admitted = entries.filter((entry) => entry.reject === null);
+  const roles: Roles = {};
+  for (const entry of admitted) {
+    if (entry.field === "gl") roles[entry.file.id] = "gl";
+    if (entry.field === "benefit") roles[entry.file.id] = "benefit";
+    if (entry.field === "snapshot" && snapshotKindOf(entry.file) === "benefitType") roles[entry.file.id] = "holdingBenefitType";
+  }
+  const pairs = admitted
+    .filter((entry) => entry.field === "snapshot" && snapshotKindOf(entry.file) === "pair")
+    .map((entry) => entry.file)
+    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : left.id - right.id));
+  pairs.forEach((file, index) => {
+    roles[file.id] = index === 0 ? "holdingStatus" : "byStatus";
+  });
   return roles;
+}
+
+// The admitted files only: a rejected file never reaches the mapper input.
+export function admittedFiles(entries: FieldEntry[]): IngestedFile[] {
+  return entries.filter((entry) => entry.reject === null).map((entry) => entry.file);
 }
 
 export function recognitionsOf(files: IngestedFile[]): Map<number, FileRecognition> {

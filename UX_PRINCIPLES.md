@@ -6,9 +6,9 @@ These principles govern every screen and every print sheet. When a feature confl
 
 ## 1. Navigation: tabs by state, never by URL
 
-- Four modules as tabs: Diagnostic, Runway, Comparateur, Scénarios (App.tsx:4). Switching is React state, not a route.
+- Five modules as tabs, in order: Import, Diagnostic, Runway, Comparateur, Scénarios (TABS in src/App.tsx:14). Switching is React state, not a route.
 - Reason: GitHub Pages serves `/kairos/` only; a reload on a deep URL returns 404 (SPEC Constraints). Any absolute route is forbidden.
-- Reload-safety: the active tab may reset to Diagnostic on reload; the client state (lots, context, overrides) must survive a reload through the explicit persistence path (localStorage, Phase 2, and .json save/load). A reload must never lose client data silently.
+- Reload-safety: the active tab may reset to Import (the default tab) on reload; the client state (lots, context, overrides) must survive a reload through the explicit persistence path (localStorage, Phase 2, and .json save/load). A reload must never lose client data silently.
 - Tabs are always visible; no hidden menus, no drawers. A CGP in a meeting must reach any module in one click.
 
 ## 2. The figure first

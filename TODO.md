@@ -46,7 +46,7 @@ Tasks:
 - [ ] Tolerant generic CSV import (column mapping, decimal comma, `;`/`,` separators, rejected-line report) + local `.json` export/import
 - [x] E*TRADE export import (D12): dedicated parser (RSU vesting + ESPP purchase exports), preview with editable mapping, rejected-line report
 - [x] FX rates via frankfurter.dev (ECB provider route, no API key, GET-only) with permanent cache, manual-entry data path, `fxRateBasis` config (D11): core + Diagnostic/forms wiring (docs/design-fx-rates.md deliverables 1-2); manual-rate UI deferred (O4); cache export deferred (see line 44)
-- [x] FX conversion of the E*TRADE import preview (D11, docs/design-fx-rates.md deliverable 3): convert the PARSED lines (vest/purchase price at their date, current price at today's rate), not `committedLots`; pass `fx` through `EtradeImportView`/`LotsTable`; reconcile `PRIVACY_NOTICE`, `App.test.tsx:18`, `import.test.tsx:110,122` and the `nonSimulableLots` guard; extend the §14 deviation record
+- [x] FX conversion of the E*TRADE import preview (D11, docs/design-fx-rates.md deliverable 3): convert the PARSED lines (vest/purchase price at their date, current price at today's rate), not `committedLots`; pass `fx` through `EtradeImportView`/`LotsTable`; reconcile `PRIVACY_NOTICE`, `App.test.tsx:28`, `import.test.tsx:110,122` and the `nonSimulableLots` guard; extend the §14 deviation record
 - [ ] localStorage persistence
 
 Out of scope: modules 1–4 computation UI.

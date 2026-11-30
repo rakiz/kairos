@@ -14,7 +14,7 @@ interface ImportReportProps {
 const SECTION = "mt-8 border-t border-ink pt-4";
 const KICKER = "font-sans text-label font-semibold tracking-[0.14em] text-ink-muted uppercase";
 
-// Per-view read-only report (§7.4 step 2): sheets, row counts, record types, header mapping, dropped reasons.
+// Per-view read-only report (§7.4 step 2): sheets, row counts, record types, header mapping.
 export default function ImportReport({ files, recognitions, roles, overrides, onOverride }: ImportReportProps) {
   const assigned = files.filter((file) => file.workbook !== undefined && roles[file.id] !== null && roles[file.id] !== undefined);
   return (
@@ -26,7 +26,6 @@ export default function ImportReport({ files, recognitions, roles, overrides, on
           <section key={file.id} className={SECTION}>
             <p className={KICKER}>{VIEW_LABEL[slot]}</p>
             <p className="font-serif text-table text-ink">{file.name}</p>
-            {slot === "glCollapsed" && <p className="font-serif text-note italic text-ink-muted">Contrôle croisé uniquement : le G&L réduit n'est jamais lu.</p>}
             <ul className="mt-2 space-y-1">
               {(recognition?.sheets ?? []).map((sheet) => (
                 <li key={sheet.sheet} className="font-serif text-note text-ink">

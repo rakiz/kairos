@@ -8,4 +8,4 @@ Integration test on `App`, with a `fetch` stub (Frankfurter: vest day 2025-02-01
 pending state while the rate is in flight (« conversion en attente », EUR-only 255 500, never
 « taux indisponible »), the offline case (exclu : taux indisponible, 22,1 %, « non comptés », O2 notice),
 and the local-cache-unavailable notice (n4). Keeps the inline delete confirmation, adding a valid lot,
-the French engine error for zero shares and the ESPP payroll rule error.
+the French engine error for zero shares and the ESPP payroll rule error. The app's default tab is Import, so `loadDemo()` and the ESPP payroll test click the Diagnostic tab before acting on its content.
