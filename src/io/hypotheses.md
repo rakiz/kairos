@@ -8,7 +8,7 @@ with the notice the user reads next to it. Pure: no file, no clock, no DOM.
   flag and the French notice of §5.3, word for word.
 - `qualificationHypothesis(grant)` — (a) the grant is treated as not qualified; fiscal.
 - `vestPriceHypothesis(subject, kind)` — (b) the unvested price the mapper proposes, (b') the vested lot with no
-  price source at all; fiscal, with a notice per kind.
+  price source at all; fiscal, with a notice per kind. `VEST_PROPOSAL_NOTICE` exports the (b) notice text for views.
 - `capitalGainsHypothesis(year)` — (c1) the year stands at 0; no fiscal effect (D3).
 - `residualSalePriceHypothesis(subject)` — (d) the price of a sale after the horizon; fiscal.
 - `availableFromDateHypothesis(subject)` — (e) the acquisition date stands in; not fiscal.

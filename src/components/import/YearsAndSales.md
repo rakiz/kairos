@@ -1,7 +1,12 @@
 # YearsAndSales.tsx
 
-attempt 9.6: EVERY past-sale year gets a capitalGains input (blocking); a complete year shows its computed qualifiedGain read-only.
-Blocking fields §7.4.7 c and d: each incomplete realized-gains year (R2-B4) shows that its qualifiedGain is not
-computable (a pre-horizon sale has no price), with an explicit acknowledgement and the user's capital-gains entry; each
-post-horizon residual sale with no price takes its price (`residualSalePrice`, keyed `lotId|saleDate`).
-attempt 9.5: each incomplete year takes two manual numbers (`qualifiedGainByYear`, `capitalGainsByYear`) and the acknowledgement; labels state that the importer could not compute them (no sale price, manual entry).
+Zone 3 of the completion (design-import-completion-ux §6.2), closed by default under id `zone-years`. Per past-sale year:
+a complete year shows its derived `qualifiedGain` (read-only); an incomplete year (R2-B4) asks for its `qualifiedGain`
+and an acknowledgement (the only blocking entries here, §4.2 c3). `capitalGains` is an editable hypothesis at 0, with the
+notice « sans effet ». Residual post-horizon sales still without a price are listed for their price.
+
+The section heading no longer carries "(bloquant)": only the incomplete-year entries block.
+
+Residual sales are listed from their `residualSalePrice` hypothesis entries, from any manual price, and from any sale still
+unpriced (no account price: no default exists, the input is the only way to clear its blocking entry). A defaulted price shows « hypothèse fiscale » and its notice as visible text; a correction
+replaces the hypothesis and the mark disappears while the input stays on screen.

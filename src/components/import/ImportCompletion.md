@@ -12,3 +12,7 @@ attempt 9.5: the summary reports the skipped lot ids (`skippedLotIds`) returned 
 attempt 9.6: acknowledgements are keyed on name + expected + actual (a re-run with new numbers re-asks); a re-run with a new grant closes the gate.
 
 attempt 8.2: the commit report's `droppedLines` is `result.rejected.length + result.conflicts.length` (the payload has no result; the caller passes it to `summaryOf`).
+
+wave 3 (design-import-completion-ux §6, §7.3): the top of the completion is the summary zone (`HypothesisSummary`, from ONE
+`summaryOf` over the whole assembled import) and the remaining blocking entries (`RemainingGaps`); then the closed zones
+(`CompletionForm`) and the commit gate (`CommitGate`, which reads the same `blockingCount`).

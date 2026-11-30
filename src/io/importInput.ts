@@ -35,7 +35,7 @@ export const STATUS_LABEL: Record<FieldStatus, string> = {
 export const RESIDUAL_LABEL: Record<"derived-residual" | "unreconciled" | "manual-price", string> = {
   "derived-residual": "résiduel dérivé (avant horizon, tranche unique)",
   unreconciled: "non réconcilié",
-  "manual-price": "prix manuel requis (après horizon)",
+  "manual-price": "prix de vente après horizon : hypothèse au prix comptable actuel, modifiable",
 };
 
 // Rejected rows (etrade.md): a lot rejection has view "lot"; a snapshot rejection has view "holding" and no row.

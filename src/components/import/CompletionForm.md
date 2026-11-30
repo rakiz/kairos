@@ -1,5 +1,6 @@
 # CompletionForm.tsx
 
-Composition of the completion form (§7.4.7): the blocking sections (qualification, lot fields, years and sales) first,
-then the optional lot fields and the seven ClientContext fields, each in a disclosure. The seven fields are reused from the
-wave-2 `ContextForm` (its own validation), marked "requis avant simulation" and not blocking the commit.
+The completion's closed zones in §6.2 order (design-import-completion-ux §6.2, §7.3): `QualificationPanel` (1),
+`LotCorrections` (2), `YearsAndSales` (3), `ChecksReport` rejects zone (5), then the existing `OptionalFields` and
+`ContextSection` disclosures (6, 7). The read zone (4) is above the completion in `ReadFieldsZone`; the summary and the
+remaining blocking entries sit above this form in `ImportCompletion`. `regimeYearsOf` is unchanged.

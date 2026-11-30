@@ -51,12 +51,15 @@ export default function UsdFigure({ value, date, fx }: UsdFigureProps) {
   );
 }
 
-// A proposed price (manual-required cell): a raw suggestion, not a data value, so never an EUR figure.
-export function UsdProposal({ value }: { value: number }) {
+// The notice of a proposed value that is not a vest price: the caller passes the vest notice only for a vest price (§5.3 b).
+export const RAW_PROPOSAL_NOTICE = "proposition du fichier : valeur brute en USD, non convertie en EUR.";
+
+// A proposed price: a raw suggestion, not a data value, so never an EUR figure. Its notice is the caller's (per field).
+export function UsdProposal({ value, notice }: { value: number; notice: string }) {
   return (
     <span>
       <Amount value={value} unit="USD" fractionDigits={2} />
-      <p className={NOTE}>proposition non validée : le taux sera pris à la validation</p>
+      <p className={NOTE}>{notice}</p>
     </span>
   );
 }

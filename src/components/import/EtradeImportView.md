@@ -21,3 +21,6 @@ Part B mount point: the `completionSlot` prop receives `{ result, horizonDate, r
 RULE-DEVIATION R4 (attempt 5.1): the EtradeImportView function is ~87 lines (not the file length); the wiring is kept in one place.
 
 attempt 9.4 addendum: `CompletionState` also carries `reset()` (clears the session after a commit) and `report(summary)` (shows the count-only summary above the view). The summary block is rendered when set.
+
+wave 3: the horizon date carries its explanation under the input (§6.5, verbatim); the read view (`LotsTable` and the
+reconciliation sections) is a closed zone (`ReadFieldsZone`); the commit status line reports the dropped lines.

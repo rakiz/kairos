@@ -13,4 +13,8 @@ Component tests of the completion and commit (§7.4 items 7-8), on the clean dos
 - The additive budget entry (D19) appears only on a lot with an unpriced part, labelled « (devise non vérifiée) ».
 - The happy path: the commit adds the three lots of the dossier, records their ids and lands the year at 0.
 - The stale acknowledgement: a re-run that changes the numbers of a check re-asks.
+- The summary links: the failing-check line (`#zone-commit`) disappears once acknowledged; the dropped-lines line and the
+  zone badge carry the same count (a snapshot-grant conflict is in neither); one « Lots à corriger (n) » badge.
+- A post-horizon sale with no account price: its price input exists, typing one clears its blocking entry, the gate opens.
+- An import with no RSU grant renders no qualification zone.
 The workbook-to-result path is covered by `etrade.test.ts` and `import/import.test.tsx`, not repeated here.

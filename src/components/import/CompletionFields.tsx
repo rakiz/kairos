@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { parseDecimal } from "../../util/format";
 
 export const INPUT = "mt-1 w-full border-0 border-b border-ink bg-transparent px-0 py-1.5 font-serif text-table text-ink tabular";
@@ -70,4 +70,17 @@ function useStateText(value: number | undefined): [string, (text: string) => voi
     else if (parseDecimal(text) !== value) setText(String(value).replace(".", ","));
   }, [value]);
   return [text, setText];
+}
+
+// A closed zone of the completion (design-import-completion-ux §6.2): a disclosure with a count badge. Never open by default.
+export function Zone({ id, title, count, children }: { id: string; title: string; count?: number; children: ReactNode }) {
+  return (
+    <details id={id} className="border-t border-hair pt-4">
+      <summary className="cursor-pointer font-sans text-label font-semibold uppercase tracking-[0.14em] text-ink-muted">
+        {title}
+        {count !== undefined && <span className="ml-2 tabular text-ink">({count})</span>}
+      </summary>
+      <div className="mt-4 space-y-4">{children}</div>
+    </details>
+  );
 }

@@ -12,8 +12,7 @@ import ImportField from "./ImportField";
 import CasTypeButton from "./CasTypeButton";
 import ImportReport from "./ImportReport";
 import SnapshotSelector from "./SnapshotSelector";
-import LotsTable from "./LotsTable";
-import ChecksReport from "./ChecksReport";
+import ReadFieldsZone from "./ReadFieldsZone";
 import type { FxStore } from "../../fx/store";
 import { DEMO_LOTS } from "../../data/demo";
 
@@ -99,6 +98,7 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
         <p role="status" className="m-0 font-serif text-note text-ink">
           Import ajouté : {summary.rsuLots} lot(s) RSU, {summary.esppLots} lot(s) ESPP, {summary.sales} vente(s) après horizon, {summary.realizedYears} année(s) de plus-values
           {summary.skippedYears > 0 ? `, ${summary.skippedYears} année(s) non reprise(s)` : ""}
+          {summary.droppedLines > 0 ? `, ${summary.droppedLines} ligne(s) rejetée(s) ou en conflit` : ""}
           {summary.skippedLotIds.length > 0 ? `, ${summary.skippedLotIds.length} lot(s) ignoré(s), identifiant déjà présent : ${summary.skippedLotIds.join(", ")}` : ""}.
         </p>
       )}
@@ -109,16 +109,15 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
         Date d'horizon
         <input type="date" className={INPUT} value={horizonDate} onChange={(event) => setHorizonDate(event.target.value)} />
       </label>
+      <p className="m-0 font-serif text-note italic text-ink-muted">Date d'horizon : les ventes antérieures sont des ventes passées (plus-values figées) ; à partir de cette date, elles sont simulées (prix requis). Par défaut : aujourd'hui.</p>
       {!ready && <p className="mt-4 font-serif text-note italic text-ink-muted">Ajoutez au moins le G&L étendu et l'historique des avantages pour produire le rapport.</p>}
       {result !== null && (
         <>
           <ImportReport files={admitted} recognitions={recognitions} roles={roles} overrides={overrides} onOverride={setOverride} />
           <SnapshotSelector identities={identities} chosen={snapshot} conflicts={result.conflicts} onChoose={setChosenSnapshot} />
-          <div className="mt-8 border-t border-ink pt-4">
-            <p className={KICKER}>Lots importés</p>
-            <LotsTable result={result} fx={fx} />
+          <div className="mt-8">
+            <ReadFieldsZone result={result} fx={fx} />
           </div>
-          <ChecksReport result={result} />
           <div data-slot="completion" className="mt-8">
             {completionSlot !== undefined ? completionSlot({ result, horizonDate, reset, report: setSummary }) : null}
           </div>

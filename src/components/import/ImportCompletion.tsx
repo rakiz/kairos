@@ -1,12 +1,20 @@
 import { useState } from "react";
 import { RULES } from "../../data/defaults";
-import { assembleEtradeImport, canCommit, type ManualInputs } from "../../io/assemble";
+import { assembleEtradeImport, canCommit, type AssembledImport, type ManualInputs } from "../../io/assemble";
 import type { EtradeImportResult } from "../../io/etrade";
-import { commitPayload, mergeRealizedGains, summaryOf, type ImportSummary, type OptionalInputs, type OptionalLotFields } from "../../io/completion";
+import { commitPayload, mergeRealizedGains, summaryOf, type CommitPayload, type ImportSummary, type OptionalInputs, type OptionalLotFields } from "../../io/completion";
 import type { ImportCommit, ImportCommitOutcome } from "../../hooks/usePortfolio";
 import type { ClientContext } from "../../types/domain";
 import CompletionForm from "./CompletionForm";
 import CommitGate, { checkKey } from "./CommitGate";
+import { droppedLinesOf } from "./ChecksReport";
+import HypothesisSummary from "./HypothesisSummary";
+import RemainingGaps from "./RemainingGaps";
+
+// The whole import as a count source (§6.4, W6): every distinct default of the assembled import, no lot list.
+function wholeImport(assembled: AssembledImport): CommitPayload {
+  return { lots: [], sales: [], realizedGains: [], esppExcludedFromGrossIncome: assembled.esppExcludedFromGrossIncome, skippedYears: [], hypotheses: assembled.hypotheses };
+}
 
 export interface ImportCompletionProps {
   result: EtradeImportResult;
@@ -27,6 +35,9 @@ export default function ImportCompletion({ result, clientContext, commitImport, 
   const assembled = assembleEtradeImport(result, manual, RULES);
   const failing = result.checks.filter((check) => !check.ok);
   const blockingCount = assembled.pending.filter((gap) => gap.blocking).length;
+  const droppedLines = droppedLinesOf(result);
+  const unacknowledged = failing.filter((check) => acks[checkKey(check)] !== true).length;
+  const counts = summaryOf(wholeImport(assembled), [], droppedLines);
   const ready = canCommit(assembled) && failing.every((check) => acks[checkKey(check)] === true);
 
   function patchManual(patch: Partial<ManualInputs>) {
@@ -47,12 +58,14 @@ export default function ImportCompletion({ result, clientContext, commitImport, 
     };
     const outcome = commitImport({ lots: payload.lots, sales: payload.sales, context });
     const added = new Set(outcome.added);
-    report(summaryOf({ ...payload, lots: payload.lots.filter((lot) => added.has(lot.id)), sales: payload.sales.filter((sale) => added.has(sale.lotId)) }, outcome.skipped, result.rejected.length + result.conflicts.length));
+    report(summaryOf({ ...payload, lots: payload.lots.filter((lot) => added.has(lot.id)), sales: payload.sales.filter((sale) => added.has(sale.lotId)) }, outcome.skipped, droppedLines));
     reset();
   }
 
   return (
     <div className="space-y-8">
+      <HypothesisSummary counts={counts} blockingCount={blockingCount} failingCount={unacknowledged} />
+      <RemainingGaps assembled={assembled} manual={manual} onChange={patchManual} />
       <CompletionForm
         result={result}
         assembled={assembled}

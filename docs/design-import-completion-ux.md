@@ -229,10 +229,10 @@ The counts come from ONE computed object (W6). The CommitGate message reads the 
 ### 6.2 Closed zones (`<details>`, all closed by default)
 
 1. « Qualification des attributions (défaut : non qualifiée) » — a bulk action « Toutes qualifiées » / « Toutes non qualifiées », then per-grant radios. Count badge.
-2. « Lots à corriger » — one `<details>` per grant; a dense table per grant: date d'acquisition, quantité, disponible à partir du (input, badge), prix de vest (unvested only), date d'attribution, and per ESPP purchase the discount select. Inline inputs.
+2. « Lots à corriger » — one `<details>` per grant; a dense table per grant: date d'acquisition, quantité, disponible à partir du (input, badge), prix de vest (every RSU tranche: a vested fallback is a correctable fiscal hypothesis, b′), date d'attribution, and per ESPP purchase the discount select. Inline inputs.
 3. « Années et ventes après horizon » — per year: `qualifiedGain` derived, or entry + acknowledgement (incomplete years only), capitalGains entry with « sans effet » notice; residual sale prices (editable, `hypothese`).
 4. « Données lues dans les fichiers » — the read view: `LotsTable` rows (N11 below) and `ChecksReport`'s réconciliation and résiduels sections.
-5. « Lignes rejetées et conflits (r / c) » — count badges; one line explaining that the information IS in the files but is malformed or disagrees between two views (refusal to guess); the list. This is `ChecksReport`'s third section.
+5. « Lignes rejetées et conflits (r / c) » — one combined r+c count badge; one line explaining that the information IS in the files but is malformed or disagrees between two views (refusal to guess); the list. This is `ChecksReport`'s third section.
 6. « Champs facultatifs » — existing.
 7. « Contexte client » — existing ContextSection.
 8. « Contrôles en écart (n) » — inside the commit zone: failing checks with their acknowledgements (integrity, detail folded).
@@ -241,7 +241,7 @@ The counts come from ONE computed object (W6). The CommitGate message reads the 
 
 - File-side classes (h, j): « À compléter dans le fichier source : {subject}, {field}. » with NO zone link.
 - Year entries (c3): link to the years zone's acknowledgement.
-- Budget addend (i): link to the years zone.
+- Budget addend (i): edited IN PLACE in RemainingGaps (no link).
 
 ### 6.4 Counts
 
@@ -289,7 +289,7 @@ UI helper (W1): `withEntry` moves from `LotBlockingFields.tsx` to `src/component
 - `TrackedCell.tsx` (N11): new optional prop `effective`. Wiring: the read view (`LotsTable`) computes `assembleEtradeImport(result, {}, RULES)` (as today, `LotsTable.tsx:57`) and, for each row, passes the ASSEMBLED value of each field as `effective` to `TrackedCell`. `TrackedCell` shows `effective` with its badge (`proposé` / `hypothèse`) when `field.value === null` and `effective !== undefined`; otherwise its current branch (`à saisir` + proposition, lines 19-23). The mapper's `Tracked` value is never overwritten.
 - `ChecksReport.tsx`: réconciliation and résiduels sections move into the closed « Données lues » zone; rejets et conflits move into the closed « Lignes rejetées et conflits » zone with the explanation line and count badges.
 - `importInput.ts`: `RESIDUAL_LABEL["manual-price"]` (`:38`, « prix manuel requis (après horizon) ») becomes « prix de vente après horizon : hypothèse au prix comptable actuel, modifiable ». `derived-residual` unchanged.
-- `UsdFigure.tsx`: `UsdProposal` copy (`:59`) replaced by the hypothesis notice; the stale FX statement removed.
+- `UsdFigure.tsx`: `UsdProposal` copy (`:59`) replaced by the hypothesis notice; the stale FX statement removed. The notice is per field: the (b) vest notice (`VEST_PROPOSAL_NOTICE`, `hypotheses.ts`) on the vest price only; a neutral raw-value notice on the current price and the ESPP market value.
 - `LotsTable.tsx`: refused note corrected (wave 4 owns the review, §5.6).
 - `EtradeImportView.tsx`: horizon explanation (§6.5); the `LotsTable` render (`:119`) stays in the preview; the read zone is a closed `<details>` wrapper around it.
 - New: `HypothesisSummary.tsx`, `LotCorrections.tsx`, `RemainingGaps.tsx`, `QualificationPanel.tsx`, `ReadFieldsZone.tsx`, `formEntries.ts` — each with a `.md`.

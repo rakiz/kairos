@@ -90,15 +90,20 @@ describe("SnapshotSelector (§5.4)", () => {
 describe("ChecksReport (§7.4 step 5)", () => {
   const result = {
     checks: [{ name: "grant G-1 tranches", expected: 20, actual: 18, ok: false }],
-    residuals: [{ kind: "unreconciled", grantNumber: "G-1", saleDate: "2026-02-03", quantity: 2 }],
+    residuals: [
+      { kind: "unreconciled", grantNumber: "G-1", saleDate: "2026-02-03", quantity: 2 },
+      { kind: "manual-price", grantNumber: "G-1", saleDate: "2026-03-04", quantity: 1 },
+    ],
     rejected: [{ view: "lot", sheet: "G-1:2025-01-01", rowNumber: 0, reason: "soldShares above shares" }],
     conflicts: [],
   } as unknown as EtradeImportResult;
 
   it("renders the check verdict as words, the residual label and the rejected lot", () => {
-    render(<ChecksReport result={result} />);
+    render(<ChecksReport result={result} part="read" />);
     expect(screen.getByText(/écart/)).toBeInTheDocument();
     expect(screen.getByText(/non réconcilié/)).toBeInTheDocument();
+    expect(screen.getByText(/prix de vente après horizon : hypothèse au prix comptable actuel, modifiable/)).toBeInTheDocument();
+    render(<ChecksReport result={result} part="rejects" />);
     expect(screen.getByText("Lot G-1:2025-01-01 : soldShares above shares")).toBeInTheDocument();
   });
 });
@@ -127,6 +132,11 @@ describe("EtradeImportView (per-field import, fabricated workbooks)", () => {
     expect(await screen.findByText("Reconnu : Historique des avantages")).toBeInTheDocument();
     expect(await screen.findByText(/non simulable tant que non converti/)).toBeInTheDocument();
     expect((await screen.findAllByText("G-1001")).length).toBeGreaterThan(0);
+  });
+
+  it("explains the horizon date under its input (§6.5)", () => {
+    render(<EtradeImportView fx={previewFx()} />);
+    expect(screen.getByText("Date d'horizon : les ventes antérieures sont des ventes passées (plus-values figées) ; à partir de cette date, elles sont simulées (prix requis). Par défaut : aujourd'hui.")).toBeInTheDocument();
   });
 
   it("rejects a benefit file in the G&L field, names the view it looks like, and keeps the report gated", async () => {

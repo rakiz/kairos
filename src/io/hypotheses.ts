@@ -21,6 +21,9 @@ export function qualificationHypothesis(grant: string): HypothesisEntry {
   return { subject: grant, field: "isQualified", kind: "hypothese", fiscal: true, notice: NOTICE.qualification };
 }
 
+// The notice of a mapper vest-price proposal (§5.3 b), exported so the view shows the same words the corrections show.
+export const VEST_PROPOSAL_NOTICE = NOTICE.vestProposal;
+
 // (b) the unvested vest price, proposed by the mapper; (b') the vested lot with no price source at all.
 export function vestPriceHypothesis(subject: string, kind: "propose" | "hypothese"): HypothesisEntry {
   const notice = kind === "propose" ? NOTICE.vestProposal : NOTICE.vestFallback;

@@ -108,9 +108,10 @@ describe("import preview (LotsTable)", () => {
   it("shows a proposal as a raw USD suggestion, never as an EUR figure, and requests no pair for it", async () => {
     const { stub, calls } = fetchRecording(0.5);
     const result = usdResult();
-    result.rsuLots[0] = { ...result.rsuLots[0], vestPricePerShare: proposed(70) };
+    // Unvested: the mapper proposal is applied as a proposal (propose); a vested tranche takes the account price instead.
+    result.rsuLots[0] = { ...result.rsuLots[0], vestPricePerShare: proposed(70), status: "unvested" };
     render(<LotsTable result={result} fx={storeWith(stub)} />);
-    expect(screen.getByText(/proposition non validée/)).toBeInTheDocument();
+    expect(screen.getByText(/prix proposé = valeur comptable actuelle/)).toBeInTheDocument();
     expect(screen.getByText(/70,00/)).toBeInTheDocument();
     // 70 at 0.5 would read 35,00 €: that figure must not appear for the proposal.
     expect(await screen.findByText(/47,50/)).toBeInTheDocument();

@@ -20,5 +20,5 @@ French copy and the file-to-input pipeline of the E*TRADE import view (§7.4 ste
   role are not read; a set-aside file is echoed as `dropped` with the reason recognition gave it. The view passes admitted files only, so `dropped` is empty there.
 - `overrideKey(signature, header)`: the mapper's `columnOverrides` key (etrade.md, M3).
 - `todayIso(now)`: local calendar date, used as the default horizon (UI state; the mapper still receives it).
-- `RESIDUAL_LABEL`: the French labels of the §5.7 residual taxonomy (`derived-residual`, `unreconciled`, `manual-price`).
+- `RESIDUAL_LABEL`: the French labels of the §5.7 residual taxonomy (`derived-residual`, `unreconciled`, `manual-price`); `manual-price` reads « prix de vente après horizon : hypothèse au prix comptable actuel, modifiable ».
 - `rejectedLabel(entry)`: the rejected[] convention (etrade.md): a lot rejection by lot key, a snapshot rejection, a row rejection by sheet and row.

@@ -17,24 +17,30 @@ interface CommitGateProps {
 
 const BUTTON = "border-b border-ink pb-px font-sans text-label font-semibold uppercase tracking-[0.14em] text-ink disabled:border-hair disabled:text-ink-muted disabled:cursor-not-allowed";
 
-// §7.4.8: the commit is enabled only when every blocking field is set AND every failing check is acknowledged.
+// §4.4 (N6): two counts, two sentences. The blocking count is data; the unacknowledged checks are integrity acks.
+// The failing checks are folded in a closed disclosure; their acknowledgements stay inside it.
 export default function CommitGate({ failing, acks, onAck, blockingCount, ready, onCommit }: CommitGateProps) {
+  const unacknowledged = failing.filter((check) => acks[checkKey(check)] !== true).length;
   return (
-    <section aria-label="Validation de l'import" className="border-t border-ink pt-4 space-y-4">
-      <p className={KICKER}>Contrôles en écart</p>
-      {failing.length === 0 && <p className={NOTE}>Aucun contrôle en écart.</p>}
-      {failing.map((check) => (
-        <div key={checkKey(check)} className="space-y-1">
-          <p className="m-0 font-serif text-note text-ink">{check.name} : attendu {check.expected}, relevé {check.actual}, écart.</p>
-          <Acknowledge label="J'ai pris connaissance de cet écart." checked={acks[checkKey(check)] === true} onChange={(checked) => onAck(checkKey(check), checked)} />
+    <section aria-label="Validation de l'import" id="zone-commit" className="border-t border-ink pt-4 space-y-4">
+      <p className={KICKER}>Validation</p>
+      {!ready && blockingCount > 0 && <p className={NOTE}>{`${blockingCount} champ(s) bloquant(s) restant(s).`}</p>}
+      <details id="zone-checks" className="border-t border-hair pt-2">
+        <summary className="cursor-pointer font-sans text-label font-semibold uppercase tracking-[0.14em] text-ink-muted">
+          Contrôles en écart
+          <span className="ml-2 tabular text-ink">({failing.length})</span>
+        </summary>
+        <div className="mt-3 space-y-3">
+          {failing.length === 0 && <p className={NOTE}>Aucun contrôle en écart.</p>}
+          {failing.map((check) => (
+            <div key={checkKey(check)} className="space-y-1">
+              <p className="m-0 font-serif text-note text-ink">{check.name} : attendu {check.expected}, relevé {check.actual}, écart.</p>
+              <Acknowledge label="J'ai pris connaissance de cet écart." checked={acks[checkKey(check)] === true} onChange={(checked) => onAck(checkKey(check), checked)} />
+            </div>
+          ))}
         </div>
-      ))}
-      {!ready && (
-        <p className={NOTE}>
-          {blockingCount > 0 ? `${blockingCount} champ(s) bloquant(s) restant(s). ` : ""}
-          {failing.some((check) => acks[checkKey(check)] !== true) ? "Acquitter chaque contrôle en écart." : ""}
-        </p>
-      )}
+      </details>
+      {!ready && unacknowledged > 0 && <p className={NOTE}>{`${unacknowledged} contrôle(s) en écart à acquitter.`}</p>}
       <button type="button" className={BUTTON} disabled={!ready} onClick={onCommit}>Valider l'import</button>
     </section>
   );

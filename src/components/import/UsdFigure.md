@@ -1,5 +1,5 @@
 # UsdFigure.tsx
 
 One displayed USD amount of the import preview, converted at display time through `convertAmount` and `lookupFxRate` (`src/fx/`). Converted: the EUR figure, the imported USD amount kept as a secondary note (the preview is a verification table, R17), and `rateLegend`: requested vs effective date, provisional state, and a manual rate that is never called BCE. Pending or excluded: the gross USD amount with its reason; a missing rate is never a 0.
-`UsdProposal` renders a proposed price (manual-required cell) as the raw USD amount with "proposition non validée : le taux sera pris à la validation"; it never shows an EUR figure.
+`UsdProposal` renders a proposed price as the raw USD amount with the notice its caller passes (`notice` prop): the vest notice (`VEST_PROPOSAL_NOTICE` from `hypotheses.ts`, « prix proposé = valeur comptable actuelle … base de calcul fiscale. Modifiable. ») on the vest price only, `RAW_PROPOSAL_NOTICE` (neutral, not a vest price) on the current price and the ESPP market value; it never shows an EUR figure. The former « le taux sera pris à la validation » copy was false once the proposal is applied by default and is removed (§7.3).
 Tests: `LotsTable.test.tsx`.
