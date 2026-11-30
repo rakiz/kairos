@@ -15,7 +15,9 @@ Commit payload of the E*TRADE import (§7.4 items 7-8). Pure.
   the assembled derivation.
 - `ImportSummary` / `summaryOf(payload, skippedLotIds = [], droppedLines = 0)`: counts only (RSU lots, ESPP lots, sales,
   realized years, skipped years); `hypothesisByField` (counts per field and per kind `{hypothese, propose}`, every
-  field and kind present, 0 when absent), `hypothesisCount`, `fiscalCount`, `droppedLines` (rejected rows + conflicts, passed by the caller since the
+  field and kind present, 0 when absent); `availableFromByLotKind` (`{RSU, ESPP}`: the distinct sellable defaults per
+  lot kind, the lot kind read from the id by `isEsppLotId` in assemble, since the completion view carries no lots),
+  `hypothesisCount`, `fiscalCount`, `droppedLines` (rejected rows + conflicts, passed by the caller since the
   payload has no result). No client value leaves the completion view.
 - `mergeRealizedGains(existing, incoming)`: the import replaces the entries of its own years and keeps the others.
 

@@ -11,7 +11,9 @@ with the notice the user reads next to it. Pure: no file, no clock, no DOM.
   price source at all; fiscal, with a notice per kind. `VEST_PROPOSAL_NOTICE` exports the (b) notice text for views.
 - `capitalGainsHypothesis(year)` — (c1) the year stands at 0; no fiscal effect (D3).
 - `residualSalePriceHypothesis(subject)` — (d) the price of a sale after the horizon; fiscal.
-- `availableFromDateHypothesis(subject)` — (e) the acquisition date stands in; not fiscal.
+- `availableFromDateHypothesis(subject, lotKind)` — (e) RSU: vest + 365 days; ESPP: the purchase date; not fiscal. One
+  notice per kind (`NOTICE.sellableRsu`, `NOTICE.sellableEspp`, §5.3 e-RSU / e-ESPP, word for word).
+- `addDaysIso(iso, days)` — pure UTC calendar arithmetic on `YYYY-MM-DD` (leap-aware); used by the (e) RSU default.
 - `grantDateHypothesis(subject)` — (f) the first acquisition date of the grant stands in; not fiscal.
 - `discountHypothesis(subject)` — (g) the payroll taxation the mapper proposes; fiscal.
 - `earliestVestByGrant(lots)` — the first acquisition date of each grant, the fallback of (f).

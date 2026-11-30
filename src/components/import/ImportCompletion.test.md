@@ -11,6 +11,8 @@ Component tests of the completion and commit (§7.4 items 7-8), on the clean dos
 - The incomplete year (R2-B4, §4 c3): the acknowledgement and the qualified gain are needed, and nothing else; the
   filled year lands in the store context with both values.
 - The additive budget entry (D19) appears only on a lot with an unpriced part, labelled « (devise non vérifiée) ».
+- The sellable summary: two per-kind lines on the clean dossier, « 1 lots RSU, vest + 365 jours (restriction du plan) »
+  and « 1 lots ESPP, date d'achat (fenêtres non connues) », each linking to the lots zone.
 - The happy path: the commit adds the three lots of the dossier, records their ids and lands the year at 0.
 - The stale acknowledgement: a re-run that changes the numbers of a check re-asks.
 - The summary links: the failing-check line (`#zone-commit`) disappears once acknowledged; the dropped-lines line and the

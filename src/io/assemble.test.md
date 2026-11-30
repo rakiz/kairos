@@ -6,10 +6,12 @@ clean dossier of the acceptance tests (`__fixtures__/cleanDossier.ts`).
 - Values: RSU and ESPP fields of §7.2, ids (`grant:vest`, `ESPP:date`), determinism, priced sales and the
   complete-year realized entry carried through.
 - Defaults (§4): an unanswered grant is not qualified (one fiscal entry per grant); the mapper's proposal applies
-  to an unvested vest price and the account price to a vested lot with no price source; the acquisition date
-  stands in for a missing sellable date; the first acquisition date of the grant stands in for a missing grant
+  to an unvested vest price and the account price to a vested lot with no price source; the first acquisition
+  date of the grant stands in for a missing grant
   date; the account price stands in for the price of a sale after the horizon; a year stands at 0 capital gains;
-  the payroll proposal applies to an ESPP discount. Each default has its entry; a value the user supplied has none.
+  the payroll proposal applies to an ESPP discount.
+- The sellable default (§13): an RSU with no sellable date in the files falls back to vest + 365 days, an ESPP to its
+  purchase date, both as `hypothese` (not fiscal); `isEsppLotId` pins the id-based lot kind used by the summary. Each default has its entry; a value the user supplied has none.
 - Blocking: the incomplete year (its acknowledgement and its qualified gain), the ESPP purchase price, the payroll
   taxation of a discount the files say nothing about, a sale after the horizon with no account price to stand in,
   a snapshot with no price at all (the vest price keeps no entry), and `performanceBudgetConsumed` on a lot with an

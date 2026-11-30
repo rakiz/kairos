@@ -3,7 +3,7 @@
 
 import type { SaleEvent } from "../types/api";
 import type { HypothesisEntry, HypothesisField, Lot, RealizedGains } from "../types/domain";
-import { committedLots, type AssembledImport } from "./assemble";
+import { committedLots, isEsppLotId, type AssembledImport } from "./assemble";
 import { distinctHypotheses } from "./hypotheses";
 
 // Optional lot fields (§7.4.7): holder, ageDate, plannedSaleYear (RSU only), D19 declared-absent fields.
@@ -86,6 +86,8 @@ export interface ImportSummary {
   skippedLotIds: string[];
   // One count per hypothesis field and kind (distinct (field, subject) pairs); every field and kind is present (0 when absent).
   hypothesisByField: Record<HypothesisField, Record<HypothesisKind, number>>;
+  // The sellable default (availableFromDate) per lot kind: the distinct lots whose sellable date is a default (§6.1).
+  availableFromByLotKind: Record<"RSU" | "ESPP", number>;
   hypothesisCount: number;
   // The fiscal ones among hypothesisCount.
   fiscalCount: number;
@@ -112,6 +114,11 @@ export function summaryOf(payload: CommitPayload, skippedLotIds: string[] = [], 
     HYPOTHESIS_FIELDS.map((field) => [field, Object.fromEntries(HYPOTHESIS_KINDS.map((kind) => [kind, 0]))]),
   ) as Record<HypothesisField, Record<HypothesisKind, number>>;
   for (const entry of hypotheses) hypothesisByField[entry.field][entry.kind] += 1;
+  // The completion view carries no lots: the lot kind is read from the id (assemble's isEsppLotId).
+  const availableFromByLotKind = { RSU: 0, ESPP: 0 };
+  for (const entry of hypotheses) {
+    if (entry.field === "availableFromDate") availableFromByLotKind[isEsppLotId(entry.subject) ? "ESPP" : "RSU"] += 1;
+  }
   return {
     skippedLotIds,
     rsuLots: payload.lots.filter((lot) => lot.kind === "RSU").length,
@@ -120,6 +127,7 @@ export function summaryOf(payload: CommitPayload, skippedLotIds: string[] = [], 
     realizedYears: payload.realizedGains.length,
     skippedYears: payload.skippedYears.length,
     hypothesisByField,
+    availableFromByLotKind,
     hypothesisCount: hypotheses.length,
     fiscalCount: hypotheses.filter((entry) => entry.fiscal).length,
     droppedLines,

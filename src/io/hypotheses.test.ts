@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ParsedRsuLot } from "./etrade";
 import {
+  addDaysIso,
   availableFromDateHypothesis,
   capitalGainsHypothesis,
   countHypotheses,
@@ -20,7 +21,8 @@ const NOTICE = {
   vestFallback: "Aucun prix de vest dans les fichiers : valeur comptable actuelle appliquée (hypothèse fiscale). Modifiable.",
   capitalGains: "Plus-values en capital non calculées par l'import : 0 proposé, sans effet sur la simulation actuelle. Modifiable.",
   residualSale: "Prix de vente futur = valeur comptable actuelle, pas un prix de vente attendu (hypothèse fiscale). Modifiable.",
-  sellable: "Disponible à partir du : date d'acquisition proposée, sous hypothèse sans blackout — modifiable.",
+  sellableRsu: "Disponible à partir du : vente possible un an après l'acquisition (vest + 365 jours), restriction du plan observée sur vos exports — modifiable.",
+  sellableEspp: "Disponible à partir du : date d'achat proposée ; aucune restriction enregistrée dans vos exports, fenêtres de vente non connues — modifiable.",
   grantDate: "Date d'attribution non trouvée : première date d'acquisition proposée.",
   discount: "Rabais ESPP supposé soumis à la paie (hypothèse fiscale). Modifiable.",
 };
@@ -68,9 +70,12 @@ describe("hypotheses: the entries of the defaults", () => {
     });
   });
 
-  it("names the sellable date and the grant date, neither of them fiscal", () => {
-    expect(availableFromDateHypothesis("G-100:2024-03-01")).toEqual({
-      subject: "G-100:2024-03-01", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellable,
+  it("names the sellable date per lot kind and the grant date, none of them fiscal", () => {
+    expect(availableFromDateHypothesis("G-100:2024-03-01", "RSU")).toEqual({
+      subject: "G-100:2024-03-01", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellableRsu,
+    });
+    expect(availableFromDateHypothesis("ESPP:2025-06-30", "ESPP")).toEqual({
+      subject: "ESPP:2025-06-30", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellableEspp,
     });
     expect(grantDateHypothesis("G-100:2024-03-01")).toEqual({
       subject: "G-100:2024-03-01", field: "grantDate", kind: "hypothese", fiscal: false, notice: NOTICE.grantDate,
@@ -84,10 +89,19 @@ describe("hypotheses: the entries of the defaults", () => {
   });
 });
 
+describe("hypotheses: addDaysIso (design-import-completion-ux §13)", () => {
+  it("adds calendar days in UTC, honouring leap years", () => {
+    expect(addDaysIso("2024-02-29", 365)).toBe("2025-02-28");
+    expect(addDaysIso("2024-03-01", 365)).toBe("2025-03-01");
+    expect(addDaysIso("2025-01-31", 1)).toBe("2025-02-01");
+    expect(addDaysIso("2026-05-15", 0)).toBe("2026-05-15");
+  });
+});
+
 describe("hypotheses: the counting rule (§3.3)", () => {
   it("counts distinct (field, subject) pairs, whatever the list holds", () => {
     const entry = qualificationHypothesis("G-100");
-    const other = availableFromDateHypothesis("G-100:2024-03-01");
+    const other = availableFromDateHypothesis("G-100:2024-03-01", "RSU");
     const list = [entry, entry, other];
     expect(distinctHypotheses(list)).toEqual([entry, other]);
     expect(countHypotheses(list)).toEqual({ total: 2, fiscal: 1 });

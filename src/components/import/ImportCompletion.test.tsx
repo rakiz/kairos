@@ -203,7 +203,8 @@ describe("summary zone and closed zones (design-import-completion-ux §6, A6)", 
     expect(screen.getByRole("link", { name: /Qualification : 1 attributions non qualifiées par défaut — hypothèse fiscale/ })).toHaveAttribute("href", "#zone-qualification");
     expect(screen.getByRole("link", { name: /Prix de vest futur : 1 tranches au prix comptable actuel — proposition, base fiscale/ })).toHaveAttribute("href", "#zone-lots");
     expect(screen.getByRole("link", { name: /Rabais ESPP soumis à la paie : 1 achats — hypothèse fiscale/ })).toHaveAttribute("href", "#zone-lots");
-    expect(screen.getByRole("link", { name: /Disponible à partir du : 2 lots, sous hypothèse sans blackout/ })).toHaveAttribute("href", "#zone-lots");
+    expect(screen.getByRole("link", { name: /Disponible à partir du : 1 lots RSU, vest \+ 365 jours \(restriction du plan\)/ })).toHaveAttribute("href", "#zone-lots");
+    expect(screen.getByRole("link", { name: /Disponible à partir du : 1 lots ESPP, date d'achat \(fenêtres non connues\)/ })).toHaveAttribute("href", "#zone-lots");
     expect(screen.getByRole("link", { name: /Plus-values en capital : 1 années à 0 — sans effet sur la simulation/ })).toHaveAttribute("href", "#zone-years");
   });
 

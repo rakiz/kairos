@@ -8,6 +8,7 @@ import {
   assembleEtradeImport,
   canCommit,
   committedLots,
+  isEsppLotId,
   nonSimulableLots,
   performanceBudgetConsumedOf,
   type ManualInputs,
@@ -79,10 +80,20 @@ const NOTICE = {
   vestFallback: "Aucun prix de vest dans les fichiers : valeur comptable actuelle appliquée (hypothèse fiscale). Modifiable.",
   capitalGains: "Plus-values en capital non calculées par l'import : 0 proposé, sans effet sur la simulation actuelle. Modifiable.",
   residualSale: "Prix de vente futur = valeur comptable actuelle, pas un prix de vente attendu (hypothèse fiscale). Modifiable.",
-  sellable: "Disponible à partir du : date d'acquisition proposée, sous hypothèse sans blackout — modifiable.",
+  sellableRsu: "Disponible à partir du : vente possible un an après l'acquisition (vest + 365 jours), restriction du plan observée sur vos exports — modifiable.",
+  sellableEspp: "Disponible à partir du : date d'achat proposée ; aucune restriction enregistrée dans vos exports, fenêtres de vente non connues — modifiable.",
   grantDate: "Date d'attribution non trouvée : première date d'acquisition proposée.",
   discount: "Rabais ESPP supposé soumis à la paie (hypothèse fiscale). Modifiable.",
 };
+
+describe("isEsppLotId: the id scheme (assemble)", () => {
+  it("accepts an ESPP id and rejects RSU ids, including an RSU id whose grant number starts with ESPP:", () => {
+    expect(isEsppLotId("ESPP:2024-09-15")).toBe(true);
+    expect(isEsppLotId("G-100:2024-03-01")).toBe(false);
+    // Grant number "ESPP:X": the RSU id is "ESPP:X:2024-03-01", which a prefix test would take for an ESPP lot.
+    expect(isEsppLotId("ESPP:X:2024-03-01")).toBe(false);
+  });
+});
 
 describe("assembleEtradeImport: values", () => {
   it("builds RSU and ESPP lots with the §7.2 identities and fields", () => {
@@ -185,12 +196,12 @@ describe("assembleEtradeImport: defaults (design-import-completion-ux §4)", () 
     expect(canCommit(assembled)).toBe(true);
   });
 
-  it("falls back to the acquisition date when no sellable date is in the files, and the user's date wins", () => {
+  it("falls back to vest + 365 days for an RSU with no sellable date in the files, and the user's date wins", () => {
     const missing = rsu({ sellableFromDate: tracked<string>(null, "manual-required") });
     const defaulted = assemble(result({ rsuLots: [missing], esppLots: [] }), COMPLETE_MANUAL);
-    expect(defaulted.lots[0].lot.availableFromDate).toBe("2024-03-01");
+    expect(defaulted.lots[0].lot.availableFromDate).toBe("2025-03-01");
     expect(defaulted.hypotheses).toContainEqual({
-      subject: "G-100:2024-03-01", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellable,
+      subject: "G-100:2024-03-01", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellableRsu,
     });
     expect(canCommit(defaulted)).toBe(true);
     const entered = assemble(result({ rsuLots: [missing], esppLots: [] }), { ...COMPLETE_MANUAL, sellableFromByLot: { "G-100:2024-03-01": "2024-04-01" } });
@@ -389,7 +400,21 @@ describe("assembleEtradeImport: the clean dossier (A1, A3, A4)", () => {
     expect(answered.hypotheses).toEqual([]);
   });
 
-  it("keeps the sellable date of the files without an entry, and falls back to the acquisition date with one", async () => {
+  it("defaults the sellable date of the clean fixture: RSU vest + 365 days, ESPP purchase date, both as hypotheses", async () => {
+    const assembled = assemble(await cleanDossierResult(), {});
+    const rsuDefault = assembled.lots.find((entry) => entry.lot.id === "G-2001:2026-05-15");
+    const esppDefault = assembled.lots.find((entry) => entry.lot.id === "ESPP:2024-09-15");
+    expect(rsuDefault?.lot.availableFromDate).toBe("2027-05-15");
+    expect(esppDefault?.lot.availableFromDate).toBe("2024-09-15");
+    expect(assembled.hypotheses).toContainEqual({
+      subject: "G-2001:2026-05-15", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellableRsu,
+    });
+    expect(assembled.hypotheses).toContainEqual({
+      subject: "ESPP:2024-09-15", field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellableEspp,
+    });
+  });
+
+  it("keeps the sellable date of the files without an entry, and defaults it per lot kind with one", async () => {
     const mapped = await cleanDossierResult();
     const assembled = assemble(mapped, {});
     const released = assembled.lots.find((entry) => entry.lot.id === "G-2001:2024-05-15");

@@ -11,7 +11,8 @@ const NOTICE = {
   vestFallback: "Aucun prix de vest dans les fichiers : valeur comptable actuelle appliquée (hypothèse fiscale). Modifiable.",
   capitalGains: "Plus-values en capital non calculées par l'import : 0 proposé, sans effet sur la simulation actuelle. Modifiable.",
   residualSale: "Prix de vente futur = valeur comptable actuelle, pas un prix de vente attendu (hypothèse fiscale). Modifiable.",
-  sellable: "Disponible à partir du : date d'acquisition proposée, sous hypothèse sans blackout — modifiable.",
+  sellableRsu: "Disponible à partir du : vente possible un an après l'acquisition (vest + 365 jours), restriction du plan observée sur vos exports — modifiable.",
+  sellableEspp: "Disponible à partir du : date d'achat proposée ; aucune restriction enregistrée dans vos exports, fenêtres de vente non connues — modifiable.",
   grantDate: "Date d'attribution non trouvée : première date d'acquisition proposée.",
   discount: "Rabais ESPP supposé soumis à la paie (hypothèse fiscale). Modifiable.",
 } as const;
@@ -40,9 +41,19 @@ export function residualSalePriceHypothesis(subject: string): HypothesisEntry {
   return { subject, field: "residualSalePrice", kind: "hypothese", fiscal: true, notice: NOTICE.residualSale };
 }
 
-// (e) The sellable date of a lot the files date no: its acquisition date stands in, without a blackout window.
-export function availableFromDateHypothesis(subject: string): HypothesisEntry {
-  return { subject, field: "availableFromDate", kind: "hypothese", fiscal: false, notice: NOTICE.sellable };
+// (e) The sellable date of a lot the files date no: RSU takes vest + 365 days (the plan's observed restriction),
+// ESPP takes the purchase date (no restriction recorded). Neither is fiscal.
+export function availableFromDateHypothesis(subject: string, lotKind: "RSU" | "ESPP"): HypothesisEntry {
+  const notice = lotKind === "RSU" ? NOTICE.sellableRsu : NOTICE.sellableEspp;
+  return { subject, field: "availableFromDate", kind: "hypothese", fiscal: false, notice };
+}
+
+// Calendar arithmetic on an ISO date (YYYY-MM-DD), in UTC: no clock, no local time zone. Leap years are honoured
+// by the Date calendar itself (addDaysIso("2024-02-29", 365) = "2025-02-28").
+export function addDaysIso(iso: string, days: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return shifted.toISOString().slice(0, 10);
 }
 
 // (f) The grant date of a grant the files date no: its first acquisition date stands in.

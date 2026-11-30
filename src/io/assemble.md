@@ -20,7 +20,7 @@ Defaults (§4, §5.1) — the precedence is USER > MAPPER > DEFAULT, so a user's
 - `isQualified`: not qualified until the user says otherwise; one entry per grant, fiscal (a).
 - `vestPricePerShare`: the mapper's proposal for an unvested tranche (fiscal, `propose`), the account price for a
   vested lot with no price source (fiscal, `hypothese`) (b, b').
-- `availableFromDate`: the mapper's date when the files carry one, else the acquisition date of the lot (e).
+- `availableFromDate`: the mapper's date when the files carry one, else vest + 365 days for an RSU, the purchase date for an ESPP (e, §13).
 - `grantDate`: the mapper's date when the files carry one, else the first acquisition date of the grant (f).
 - `discountTaxedViaPayroll`: the mapper's value when it has one, else its payroll proposal (g). When the files carry
   neither a value nor a proposal, no proposal is invented: the field stays blocking.
@@ -54,6 +54,7 @@ Other decisions:
 - `currency` is `USD` for every imported lot (Q5), flagged; `holder` is the placeholder `client` (manual-optional
   in the UI, not yet collected).
 - `rsuLotId(parsed)` / `esppLotId(parsed)`: the lot id of a parsed lot, exported so the completion form addresses the same ids.
+- `isEsppLotId(id)`: true when the whole id is `ESPP:<ISO date>` (assemble.ts:221); an RSU id may embed a grant number that starts with `ESPP:`, so no prefix test.
 - `performanceBudgetConsumedOf(lot, pricedSales, rules)`: the D19 split reused from `engine/cession.ts`
   (`capitalGainOnSale`, `performanceBudgetLeft`, `cessionRegimeOf`). The sequence is the lot's own priced
   pre-horizon sales in date order; each sale sees the shares sold before it (soldShares starts at 0) and the

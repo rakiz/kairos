@@ -16,12 +16,13 @@ interface HypothesisSummaryProps {
 
 const total = (counts: ImportSummary, field: HypothesisField): number => Object.values(counts.hypothesisByField[field]).reduce((sum, n) => sum + n, 0);
 
-// One line per hypothesis kind with its count (design-import-completion-ux §6.1). A line with no count is omitted.
+// One line per hypothesis kind with its count (design-import-completion-ux §6.1); the sellable field emits two lines, one per lot kind. A line with no count is omitted.
 export function summaryLines(counts: ImportSummary, blockingCount: number, failingCount: number): SummaryLine[] {
   const vestFuture = counts.hypothesisByField.vestPricePerShare.propose;
   const vestAbsent = counts.hypothesisByField.vestPricePerShare.hypothese;
   const lines: (SummaryLine | false)[] = [
-    total(counts, "availableFromDate") > 0 && { key: "sellable", text: `Disponible à partir du : ${total(counts, "availableFromDate")} lots, sous hypothèse sans blackout`, href: "#zone-lots" },
+    counts.availableFromByLotKind.RSU > 0 && { key: "sellable-rsu", text: `Disponible à partir du : ${counts.availableFromByLotKind.RSU} lots RSU, vest + 365 jours (restriction du plan)`, href: "#zone-lots" },
+    counts.availableFromByLotKind.ESPP > 0 && { key: "sellable-espp", text: `Disponible à partir du : ${counts.availableFromByLotKind.ESPP} lots ESPP, date d'achat (fenêtres non connues)`, href: "#zone-lots" },
     total(counts, "isQualified") > 0 && { key: "qualified", text: `Qualification : ${total(counts, "isQualified")} attributions non qualifiées par défaut — hypothèse fiscale`, href: "#zone-qualification" },
     vestFuture > 0 && { key: "vest-future", text: `Prix de vest futur : ${vestFuture} tranches au prix comptable actuel — proposition, base fiscale`, href: "#zone-lots" },
     vestAbsent > 0 && { key: "vest-absent", text: `Prix de vest absent du fichier : ${vestAbsent} lots au prix comptable actuel — hypothèse fiscale`, href: "#zone-lots" },

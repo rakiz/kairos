@@ -9,6 +9,7 @@ import type { EsppLot, HypothesisEntry, Lot, RsuLot } from "../types/domain";
 import type { TaxRules } from "../types/rules";
 import type { EtradeImportResult, ParsedEsppLot, ParsedRsuLot, Tracked } from "./etrade";
 import {
+  addDaysIso,
   availableFromDateHypothesis,
   capitalGainsHypothesis,
   distinctHypotheses,
@@ -122,13 +123,15 @@ function vestPriceOf(parsed: ParsedRsuLot, id: string, manual: ManualInputs, can
   return { value: canonical, entry: vestPriceHypothesis(id, "hypothese") };
 }
 
-// (e) The sellable date: the mapper's date when it has one, else the acquisition date of the lot.
-function sellableOf(sellable: Tracked<string>, id: string, manual: ManualInputs, acquisition: string): Resolution<string> {
+// (e) The sellable date: the mapper's date when it has one; else vest + 365 days for an RSU lot, the purchase
+// date for an ESPP lot (design-import-completion-ux §13).
+function sellableOf(sellable: Tracked<string>, id: string, manual: ManualInputs, lotKind: "RSU" | "ESPP", fallback: string): Resolution<string> {
   const entered = manual.sellableFromByLot?.[id];
   if (entered !== undefined && entered !== "") return { value: entered, entry: null };
   const mapped = valueOrNull(sellable);
   if (mapped !== null) return { value: mapped, entry: null };
-  return { value: acquisition, entry: availableFromDateHypothesis(id) };
+  const value = lotKind === "RSU" ? addDaysIso(fallback, 365) : fallback;
+  return { value, entry: availableFromDateHypothesis(id, lotKind) };
 }
 
 // (f) The grant date: the mapper's date when it has one, else the first acquisition date of the grant.
@@ -213,6 +216,9 @@ type SharedLotFields = ReturnType<typeof sharedLotFields>["fields"];
 // Lot ids of the assembly (§7.2): the same identity the mapper uses for its tranches and purchases.
 export const rsuLotId = (parsed: ParsedRsuLot): string => `${parsed.grantNumber}:${parsed.vestDate}`;
 export const esppLotId = (parsed: ParsedEsppLot): string => `ESPP:${parsed.purchaseDate}`;
+// True for an ESPP lot id: the whole id is `ESPP:<ISO date>`. An RSU id embeds its grant number, which may itself
+// start with `ESPP:`, so a prefix test is not enough.
+export const isEsppLotId = (id: string): boolean => /^ESPP:\d{4}-\d{2}-\d{2}$/.test(id);
 
 // The RSU lot of a tranche: the shared fields and the ones of its kind.
 function rsuLotOf(parsed: ParsedRsuLot, shared: SharedLotFields, vest: number, qualified: boolean, grantDate: string): RsuLot {
@@ -254,7 +260,7 @@ function assembleRsu(
   const vest = vestPriceOf(parsed, id, manual, price);
   const qualified = qualificationOf(parsed.grantNumber, manual);
   const grantDate = grantDateOf(parsed, id, manual, earliest);
-  const sellable = sellableOf(parsed.sellableFromDate, id, manual, parsed.vestDate);
+  const sellable = sellableOf(parsed.sellableFromDate, id, manual, "RSU", parsed.vestDate);
   const shared = sharedLotFields(parsed, id, parsed.grantNumber, sellable, price);
   const lot = rsuLotOf(parsed, shared.fields, vest.value, qualified.value, grantDate.value);
   return {
@@ -268,7 +274,7 @@ function assembleRsu(
 function assembleEspp(parsed: ParsedEsppLot, price: number | null, manual: ManualInputs): AssembledLot {
   const id = esppLotId(parsed);
   const discount = discountOf(parsed, id, manual);
-  const sellable = sellableOf(parsed.sellableFromDate, id, manual, parsed.purchaseDate);
+  const sellable = sellableOf(parsed.sellableFromDate, id, manual, "ESPP", parsed.purchaseDate);
   const shared = sharedLotFields(parsed, id, parsed.purchaseDate, sellable, price);
   const lot = esppLotOf(parsed, shared.fields, discount.value ?? false);
   return {

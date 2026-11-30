@@ -50,6 +50,7 @@ describe("commitPayload", () => {
         grantDate: { hypothese: 0, propose: 0 },
         discountTaxedViaPayroll: { hypothese: 0, propose: 0 },
       },
+      availableFromByLotKind: { RSU: 0, ESPP: 0 },
       hypothesisCount: 0,
       fiscalCount: 0,
       droppedLines: 0,
@@ -161,6 +162,7 @@ describe("commitPayload and summaryOf on the clean dossier (A5)", () => {
   it("counts one line per field and kind, the fiscal ones and the dropped lines, from the assembled list", async () => {
     const { assembled, payload, mapped } = await clean();
     const summary = summaryOf(payload, [], mapped.rejected.length + mapped.conflicts.length);
+    expect(summary.availableFromByLotKind).toEqual({ RSU: 1, ESPP: 1 });
     const countOf = (field: string, kind: string) => assembled.hypotheses.filter((entry) => entry.field === field && entry.kind === kind).length;
     expect(summary.hypothesisByField).toEqual({
       isQualified: { hypothese: countOf("isQualified", "hypothese"), propose: countOf("isQualified", "propose") },
