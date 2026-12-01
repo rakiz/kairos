@@ -92,7 +92,7 @@ function rowOf(
   const base = { year, tranches, ...stock, frozenAssumption: resolve(year).frozenAssumption };
   const entry = plan.get(year);
   if (entry === undefined || year > rowSetEnd) {
-    return { ...base, row: "stockOnly", acquisitionGain: null, capConsumed: null, overshoot: null, d19: null, householdTaxableBase: null, tmi: null, totalTax: null };
+    return { ...base, row: "stockOnly", acquisitionGain: null, capConsumed: null, overshoot: null, d19: null, householdTaxableBase: null, tmi: null, totalTax: null, ir: null, ps: null, activityLevies: null, cehr: null, netProceeds: null };
   }
   const { result } = entry;
   const rules = resolve(year).rules;
@@ -107,6 +107,11 @@ function rowOf(
     householdTaxableBase: result.householdTaxableBase,
     tmi: marginalRate(result.householdTaxableBase / ctx.householdParts, rules.incomeTax.scalePerPart),
     totalTax: result.totalTax,
+    ir: result.ir,
+    ps: result.ps,
+    activityLevies: result.activityLevies,
+    cehr: result.cehr,
+    netProceeds: result.netProceeds,
   };
 }
 

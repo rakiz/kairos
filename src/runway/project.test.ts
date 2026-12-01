@@ -31,6 +31,13 @@ describe("RW-8 / RW-9 / RW-3: regular strategy, tax of the projected years", () 
     const result = project([Q2000]);
     expect(row(result, 2026).totalTax).toBeCloseTo(118119.85, 2);
     expect(row(result, 2026).tmi).toBeCloseTo(0.45, 9);
+    expect(row(result, 2026).ir).toBeCloseTo(59019.85, 2);
+    expect(row(result, 2026).ps).toBeCloseTo(55800, 2);
+    expect(row(result, 2026).cehr).toBeCloseTo(3300, 2);
+    // Proceeds 1 500 x 200 = 300 000, less the year's total tax 118 119.85.
+    expect(row(result, 2026).netProceeds).toBeCloseTo(181880.15, 2);
+    expect(row(result, 2027).ir).toBeCloseTo(12954.53, 2);
+    expect(row(result, 2027).ps).toBeCloseTo(18600, 2);
     expect(row(result, 2027).totalTax).toBeCloseTo(31554.53, 2);
     expect(row(result, 2027).tmi).toBeCloseTo(0.41, 9);
   });

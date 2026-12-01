@@ -4,6 +4,8 @@ import DisclaimerBanner from "./components/DisclaimerBanner";
 import Diagnostic from "./components/Diagnostic";
 import EtradeImportView from "./components/import/EtradeImportView";
 import ImportCompletion from "./components/import/ImportCompletion";
+import Runway, { type RunwayEdits } from "./components/Runway";
+import type { Strategy } from "./runway/types";
 import { RULESETS } from "./config/rulesets";
 import { requiredPairs } from "./fx/pairs";
 import { createFxStore } from "./fx/store";
@@ -42,6 +44,9 @@ export default function App({ todayIso }: { todayIso?: string } = {}) {
     createFxStore({ todayIso: todayIso ?? localIsoToday(), basis: RULESETS[0].fxRateBasis }),
   );
   useFxRates(fx, requiredPairs(portfolio.lots, fx.todayIso), { basis: RULESETS[0].fxRateBasis });
+  // Runway inputs live here so a tab switch keeps them (design-runway §7.1).
+  const [runwayEdits, setRunwayEdits] = useState<RunwayEdits>({});
+  const [runwayStrategy, setRunwayStrategy] = useState<Strategy>("regular");
 
   return (
     <div className="min-h-screen">
@@ -94,6 +99,8 @@ export default function App({ todayIso }: { todayIso?: string } = {}) {
         <main className="grid grid-cols-12 gap-x-14 gap-y-11 py-11">
           {activeTab === "Diagnostic" ? (
             <Diagnostic portfolio={portfolio} fx={fx} />
+          ) : activeTab === "Runway" ? (
+            <Runway portfolio={portfolio} fx={fx} edits={runwayEdits} onEdit={setRunwayEdits} strategy={runwayStrategy} onStrategy={setRunwayStrategy} />
           ) : activeTab === "Import" ? (
             <section className="col-span-12">
               <EtradeImportView

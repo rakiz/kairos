@@ -107,6 +107,12 @@ export interface StrategyYear {
   householdTaxableBase: number | null;
   tmi: number | null;
   totalTax: number | null;
+  // Per-row detail figures from YearTaxResult (design §7.2 item 8); null on stock-only rows.
+  ir: number | null;
+  ps: number | null;
+  activityLevies: number | null;
+  cehr: number | null;
+  netProceeds: number | null;
   frozenAssumption: boolean;
   tranches: SaleTranche[];
 }
