@@ -2,8 +2,9 @@
 
 Runway screen tests (design-runway §9.6, RW-26). Fixtures: the RW-5 lot (2 000 shares, vest 200, sellable 2026-01-01, price 200) from `runway/__fixtures__/rwFixtures.ts`; real rules (`RULESETS`), session day 2026-11-30.
 
+- No strategy selected (`strategy={null}`, the Runway tab default): the three-radio fieldset has no radio checked, the strip table (« Bilan des trois stratégies ») and the non-converted-lot flag are rendered, the prompt « Choisissez une stratégie pour afficher le calendrier détaillé. » is shown, and no calendar line, chart or per-year detail is rendered. FATAL with no selection (annualGrossIncome -1) still shows the error line « Projection non calculée » and no projection.
 - Empty dossier, FATAL target above the legal threshold, RW-26 (annualGrossIncome -1 FATAL, 0 flagged and running), non-converted lot counted with its reason.
-- Strip counts: B2 shows 4 blocked years, B1 shows 1 overshoot year (RW-5 / RW-4).
+- Strip counts: B2 shows 4 blocked years, B1 shows 1 overshoot year (RW-5 / RW-4); with a selected strategy the no-selection prompt « Choisissez une stratégie » is absent.
 - Frozen rule label from 2027, hypothesis ids H33 H36a H36b H41 H42 H44, refresh and unmodelled-grant lines.
 - Both folds closed by default; chart wrapper `role="img"` and explicit 760 x 300 svg size.
 - RW-12 (no forbidden verb).

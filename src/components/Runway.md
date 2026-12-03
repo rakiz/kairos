@@ -2,11 +2,11 @@
 
 Module 2 screen (design-runway §7), rendered by `App` on the Runway tab. Props: `portfolio` (the `usePortfolio` return value; only `lots` and `clientContext` are read), `fx` (the FX store), `edits` and `onEdit` (the CGP's inputs, held by `App` so a tab switch keeps them).
 
-The displayed strategy (`strategy`, `onStrategy`) is also held by `App`, so a tab switch keeps it.
+The displayed strategy (`strategy: Strategy | null`, `onStrategy`) is also held by `App`, so a tab switch keeps it. `null` means no strategy chosen yet.
 
 Inputs (`RunwayEdits`): an absent key follows the default (recomputed when the rules or the dossier change); a present key is the CGP's value. Defaults: target = `legalThreshold`, horizon and wait = `runwayDefaultsOf(rules)` (H41), refresh grant 0, reference price = median `currentPricePerShare` of the converted RSU lots (H42, 0 when none). Rules: `rulesForYear(RULESETS, year)` per year; the session year's rules feed the defaults.
 
-Order on screen: header (« Module 2 », « Calendrier de cession », deck with the legal threshold), read-only caption (verbatim, §7.4), four inputs and the folded « Hypothèses avancées » (closed), FATAL line (no projection) or the projection: flags, strategy selector, calendar of the selected strategy (`runway/CalendarTable`), strip of the three strategies, chart (`runway/OvershootChart`), per-year details (`runway/YearDetail`).
+Order on screen: header (« Module 2 », « Calendrier de cession », deck with the legal threshold), read-only caption (verbatim, §7.4), four inputs and the folded « Hypothèses avancées » (closed), FATAL line (no projection; independent of the selection: the selected strategy's error, or the first error among the three when none is selected) or the projection, in this order: flags, strategy selector, then the calendar of the selected strategy (`runway/CalendarTable`) or, with no selection (`null`), one prompt line « Choisissez une stratégie pour afficher le calendrier détaillé. », then the strip of the three strategies, the chart (`runway/OvershootChart`) and the per-year details (`runway/YearDetail`); the chart and the per-year details are not rendered with no selection.
 
 Only converted lots are simulated (`toReportedLot`, as `Diagnostic.tsx`); a lot that is not converted is counted in the flag « non simulé » with its reason. A throw from the engine is reported as the FATAL line.
 

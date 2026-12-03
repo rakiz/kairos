@@ -39,8 +39,8 @@ export interface RunwayProps {
   fx: FxStore;
   edits: RunwayEdits;
   onEdit: (next: RunwayEdits) => void;
-  // The displayed strategy, held by App so a tab switch keeps it (design-runway §7.1).
-  strategy: Strategy;
+  // The displayed strategy, held by App so a tab switch keeps it (design-runway §7.1). Null until the user picks one.
+  strategy: Strategy | null;
   onStrategy: (strategy: Strategy) => void;
 }
 
@@ -277,9 +277,11 @@ export default function Runway(props: RunwayProps) {
   const engine: EngineLot[] = reported.map((lot) => ({ lot, origin: "dossier" }));
   const cadence = defaults.refreshCadence;
   const results = projectAll(engine, params, sessionRules, portfolio.clientContext, resolve, cadence);
-  const index = STRATEGIES.indexOf(strategy);
-  const selected = results[index];
-  const fatal = isRunwayError(selected) ? selected.error : null;
+  const selected = strategy === null ? null : results[STRATEGIES.indexOf(strategy)] ?? null;
+  // FATAL does not depend on the selection (design §7.2 item 4): the selected strategy's error, or the first error among the three.
+  const allFailed = results.every(isRunwayError);
+  const sharedError = results.find(isRunwayError);
+  const fatal = selected !== null && isRunwayError(selected) ? selected.error : allFailed && sharedError !== undefined ? sharedError.error : null;
 
   return (
     <>
@@ -307,7 +309,7 @@ export default function Runway(props: RunwayProps) {
         </div>
       ) : (
         <ProjectionSection
-          result={selected as StrategyResult}
+          result={selected as StrategyResult | null}
           results={results}
           engine={engine}
           strategy={strategy}
@@ -412,10 +414,10 @@ function InputsSection({ params, edits, set, defaults, reportedCount, ctx, caden
 // RULE-DEVIATION: R4 - one screen section over the computed results (flags, selector, calendar, strip, chart, details) - src/components/Runway.tsx:ProjectionSection
 // Selected-strategy calendar, flags, chart, strip and per-year details (§7.2 items 5 to 8).
 function ProjectionSection({ result, results, engine, strategy, setStrategy, reported, notSimulated, reasons, params, ctx, cadence, resolve, legal, target }: {
-  result: StrategyResult;
+  result: StrategyResult | null;
   results: readonly (StrategyResult | RunwayError)[];
   engine: readonly EngineLot[];
-  strategy: Strategy;
+  strategy: Strategy | null;
   setStrategy: (strategy: Strategy) => void;
   reported: readonly Lot[];
   notSimulated: number;
@@ -438,7 +440,7 @@ function ProjectionSection({ result, results, engine, strategy, setStrategy, rep
     for (const year of refresh.grantsRoundedToZero) flags.push(`renouvellement ${year} arrondi à 0 action : la valeur saisie ne donne aucune action.`);
     if (refresh.unmodelledGrantsFrom !== null) flags.push(`renouvellements à partir de ${refresh.unmodelledGrantsFrom} non modélisés (sortie de l'horizon).`);
   }
-  const chartRows = result.years.map((row) => ({ year: row.year, gain: row.row === "computed" ? row.acquisitionGain : null }));
+  const chartRows = (result?.years ?? []).map((row) => ({ year: row.year, gain: row.row === "computed" ? row.acquisitionGain : null }));
   return (
     <>
       <section className="col-span-12 flex flex-col gap-6">
@@ -452,22 +454,30 @@ function ProjectionSection({ result, results, engine, strategy, setStrategy, rep
             </label>
           ))}
         </fieldset>
-        <div>
-          <p className={SUB}>{`Calendrier : ${READ_ONLY_LABEL[strategy]}, années ${result.rowSet.from} à ${result.rowSet.to} calculées`}</p>
-          <CalendarTable result={result} lots={reported} />
-        </div>
+        {result === null || strategy === null ? (
+          <p className={NOTE}>Choisissez une stratégie pour afficher le calendrier détaillé.</p>
+        ) : (
+          <div>
+            <p className={SUB}>{`Calendrier : ${READ_ONLY_LABEL[strategy]}, années ${result.rowSet.from} à ${result.rowSet.to} calculées`}</p>
+            <CalendarTable result={result} lots={reported} />
+          </div>
+        )}
         <StripTable results={results} lots={engine} indicativeTmi={ctx.annualGrossIncome === 0} />
       </section>
-      <section className="col-span-12">
-        <p className={SUB}>Gain d'acquisition et plafond</p>
-        <OvershootChart rows={chartRows} legalThreshold={legal} target={target} width={760} height={300} />
-      </section>
-      <section className="col-span-12 flex flex-col">
-        <p className={SUB}>Détail année par année (règles de chaque année)</p>
-        {result.years.map((row) => (
-          <YearDetail key={row.year} row={row} rulesYear={resolve(row.year).taxYear} />
-        ))}
-      </section>
+      {result !== null && (
+        <>
+          <section className="col-span-12">
+            <p className={SUB}>Gain d'acquisition et plafond</p>
+            <OvershootChart rows={chartRows} legalThreshold={legal} target={target} width={760} height={300} />
+          </section>
+          <section className="col-span-12 flex flex-col">
+            <p className={SUB}>Détail année par année (règles de chaque année)</p>
+            {result.years.map((row) => (
+              <YearDetail key={row.year} row={row} rulesYear={resolve(row.year).taxYear} />
+            ))}
+          </section>
+        </>
+      )}
     </>
   );
 }

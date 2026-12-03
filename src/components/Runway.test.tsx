@@ -44,6 +44,32 @@ function renderRunway(lots: Lot[], edits: RunwayEdits = {}, ctx = rwCtx()) {
   return { ...view, onEdit, onStrategy, spies };
 }
 
+describe("Runway: no strategy selected (null)", () => {
+  it("shows the strip and the prompt, and no detailed calendar, chart or per-year detail", () => {
+    const fx = createFxStore({ todayIso: SESSION, basis: RULESETS[0].fxRateBasis });
+    const spies = mutatorSpies();
+    const usd = dossierRsu({ id: "U", label: "Lot U", currency: "USD", shares: 100, vestPricePerShare: 50, currentPricePerShare: 60 }).lot;
+    render(<Runway portfolio={portfolioOf([rw5Lot(), usd], rwCtx(), spies)} fx={fx} edits={{}} onEdit={vi.fn()} strategy={null} onStrategy={vi.fn()} />);
+    expect(screen.getByText("Choisissez une stratégie pour afficher le calendrier détaillé.")).toBeInTheDocument();
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(3);
+    expect(radios.some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
+    expect(screen.getByRole("table", { name: /Bilan des trois stratégies/ })).toBeInTheDocument();
+    expect(screen.getByText(/1 lot\(s\) non simulé\(s\) : /)).toBeInTheDocument();
+    expect(screen.queryByText(/^Calendrier : /)).not.toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.queryByText("Détail année par année (règles de chaque année)")).not.toBeInTheDocument();
+  });
+
+  it("FATAL is shown with no strategy selected (error line, no projection)", () => {
+    const fx = createFxStore({ todayIso: SESSION, basis: RULESETS[0].fxRateBasis });
+    render(<Runway portfolio={portfolioOf([rw5Lot()], rwCtx({ annualGrossIncome: -1 }), mutatorSpies())} fx={fx} edits={{}} onEdit={vi.fn()} strategy={null} onStrategy={vi.fn()} />);
+    expect(screen.getByText(/Projection non calculée/)).toBeInTheDocument();
+    expect(screen.queryByText("Choisissez une stratégie pour afficher le calendrier détaillé.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+});
+
 describe("Runway: empty, FATAL and flagged states", () => {
   it("an empty dossier shows « Aucun lot » and no projection", () => {
     renderRunway([]);
@@ -80,6 +106,7 @@ describe("Runway: strip counts (RW-5 under B2, RW-4 under B1)", () => {
     const strip = within(screen.getByRole("table", { name: /Bilan des trois stratégies/ }));
     expect(strip.getByRole("row", { name: /B2/ })).toHaveTextContent("4 ans");
     expect(strip.getByRole("row", { name: /B1/ })).toHaveTextContent("1 an");
+    expect(screen.queryByText(/Choisissez une stratégie/)).not.toBeInTheDocument();
   });
 });
 

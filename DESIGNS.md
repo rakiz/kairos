@@ -20,6 +20,15 @@
 
 -->
 
+## Runway (Module 2: Calendrier de cession) - 2026-12-01
+
+- **Reference**: TODO.md Module 2 (runway) task; SPEC.md Module 2 (:28-30, :289-291), D3, D8, D9, D10, D15, D16, D19.
+- **Design as implemented**: `docs/design-runway.md` rev 3.3 — the contract. Waves W1 (pure schedule, ledger, refresh cadence, optional `runwayDefaults` in the rules), W2 (projection through `simulatePlan`, D19 per-year display, row set and span, metrics), W3 (Runway screen: four inputs, folded hypotheses, calendar, strip, D19 channel, Recharts overshoot chart, FATAL/FLAGGED lines), W3b (no strategy preselected on the tab; partial failure shows successful strategies only), mapper wave (E*TRADE sellable-date mapping fix). The engine is not edited (zero diff under `src/engine/`). Revs 3.1-3.2 closed by review; rev 3.3 records the implementation (§17).
+- **Acceptance criteria**: 620 tests green (49 files); `npx tsc -p tsconfig.app.json --noEmit` exit 0; RW-n oracles of §9 pinned in `src/runway/*.test.ts` and `src/components/Runway.test.tsx`; RW-11 (no mutator) and RW-12 (no forbidden verb) checked by scan and by runtime spies.
+- **Direction changes**: refresh follows the user's real cadence (cliff 25 % at 12 months, 12 quarterly tranches, sellable vest + 365 days) instead of the rev-3.1 vest dates; wait anchored per tranche instead of an absolute year; no strategy preselected on the Runway tab (user decision 2026-12-01); partial strategy failure is not FATAL (the errored strategies are omitted in this UI, per-strategy errors deferred to the sale-schedule optimizer design).
+- **Rejected alternatives**: writing projected sales into the engine copy's `soldShares` (double count, budget and vest gain corrupted, RW-18); a rule-driven refresh with a vests-per-year input (replaced by the plan cadence); an absolute-year wait (replaced by the per-tranche anchor, RW-28).
+- **SPEC pointers**: SPEC.md Module 2, D3, D8, D9, D15, D16, D19; ANTI_PATTERNS #21, #22.
+
 ## UX Import 2: self-filling completion (defaults + notice) - 2026-11-30
 
 - **Reference**: user ergonomics feedback 2026-11-30 after a real file load (« 111 champs bloquants à corriger ») — extends the UX Import task (TODO.md Phase 2, the E*TRADE import line). Architectural class (the completion interaction contract changes) — cheap-design producer + TWO independent design-review rounds (r1 NEEDS WORK: B1-B5 + W1-W11 → rev 3; r2 conditional GO: N1-N11 → rev 4 = GO; conditions applied verbatim, no third round per the review bound).

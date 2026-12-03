@@ -2,7 +2,7 @@
 
 Status: implementation reference (Tailwind v4) · Date: 2026-11-28 · Visual contract: ART_DIRECTION.md
 
-Stack reminder: React + Vite + TypeScript + Tailwind v4 via `@tailwindcss/vite` (vite.config.ts), entry CSS `src/index.css` currently holds only `@import "tailwindcss";`. Recharts is required by SPEC.md Constraints but is not yet in package.json: adding it is a Phase 3 task, not part of this document.
+Stack reminder: React + Vite + TypeScript + Tailwind v4 via `@tailwindcss/vite` (vite.config.ts), entry CSS `src/index.css` currently holds only `@import "tailwindcss";`. Recharts 3.11.3 (pinned, SPEC.md Constraints) is in package.json and used by the Runway chart (`src/components/runway/OvershootChart.tsx`); its styling follows §2.5 and is not part of this section.
 
 ## 1. Tokens (`src/index.css`)
 

@@ -1,6 +1,6 @@
-# Runway — sale-advice module (Module 2), rev 3.2
+# Runway — sale-advice module (Module 2), rev 3.3
 
-Status: design contract, rev 3.2 (attempt 1.5: the user's REAL refresh cadence, per-tranche wait anchor, the user's fiscal profile, the sellable default; see §16). Rev 3.1 (attempt 1.4) is closed in §15. No code written. Date: 2026-11-30.
+Status: design contract, rev 3.3 (closure amendments of 2026-12-01, §17: the design AS IMPLEMENTED in waves 1-3, W3b and the mapper wave). Rev 3.2 (attempt 1.5: the user's REAL refresh cadence, per-tranche wait anchor, the user's fiscal profile, the sellable default; see §16). Rev 3.1 (attempt 1.4) is closed in §15. No code written. Date: 2026-11-30.
 Scope (files this design touches, all NEW unless noted): `src/runway/` (pure: `types.ts`, `schedule.ts`, `ledger.ts`, `refresh.ts`, `d19.ts`, `project.ts`, `compare.ts`, `advice.ts`, each with `.md` + `.test.ts`), `src/components/Runway.tsx` (+ `.md`, `.test.tsx`), `src/components/runway/*` (incl. `OvershootChart.tsx`, `D19Channel.tsx`), `src/App.tsx` (Runway tab wiring, ~10 lines), `src/config/tax-rules-2026.json` + `src/types/rules.ts` + `src/config/parseTaxRules.ts` (one OPTIONAL `runwayDefaults` block with a `refreshCadence` object, §8.3), `package.json` + lockfile (wave 3 only: `recharts` pinned). Cross-module change (NOT in this design's waves, §12): the sellable default of the import completion, `src/io/assemble.ts` `sellableOf` and `src/io/hypotheses.ts`, specified in `design-import-completion-ux.md` §13. The ENGINE is NOT edited (zero diff under `src/engine/`).
 Contract: SPEC.md Module 2 (:28-30, :289-291), D3 (:97-102), D8 (:117-120), D9 (:121-123), D10, D15 (:161-171), D16, D19 (:176-186), stack (:56, :240); TODO.md:15, :63; INPROGRESS.md:11-14; DESIGN_SYSTEM.md §2.5 (:66-72).
 Data rule: this document cites no client row, lot value or identifier. The cadence and the restriction are described as STRUCTURE and COUNTS (probe), never as dossier values. Oracles in §9 are hand-computed or script-computed fixtures (placeholder scale), not dossier values.
@@ -34,6 +34,8 @@ Verification status of this revision:
 | R18 | Chart (rev 3.1) | Recharts 3.11.3 pinned; DS §2.5 labels; the legal line label read from `rules.legalThreshold`; the target line ink dashed. |
 | R19 | Scope (rev 3.1 R15) | ONE calendar per session; the A/B1/B2 strip is its metrics, not Module 4. D10 ESPP recurring plan: OUT. |
 | R20 | Editorial defaults (rev 3.2) | Horizon 10, wait 3 (per tranche), refresh cadence = the plan (H33, H41). The Q2 vest dates (15 June / 15 March + 15 September) are REPLACED by the plan cadence. |
+
+**Naming note (B6, §17).** The ids `D1`, `D2`, `D3` used in review notes and in this document's amendment notes are REVIEW ids (the W1 review round), not SPEC ids. SPEC ids are written with the file reference (`SPEC.md:97-102` = D3). A naming clarification only; nothing is renamed.
 
 ## 1. Goal
 
@@ -166,6 +168,8 @@ export interface StrategyResult {
 }
 ```
 
+**Implemented display fields (B1, review N1).** `StrategyYear` also carries `ir`, `ps`, `activityLevies`, `cehr` and `netProceeds` (`number | null`, null on stock-only rows), mapped from `YearTaxResult`. They are the per-row detail of §7.2 item 8; they are not in the block above at design time.
+
 ### 3.2 Pure functions (signatures)
 
 ```ts
@@ -196,6 +200,8 @@ export function compareStrategies(...): (StrategyResult | RunwayError)[];
 export function adviceOf(results, lots): AdviceSummary;
 ```
 
+**Implemented signature deviation (B2, wave 2 D4).** The refresh input is not a standalone argument: it is passed as the `params.refresh` sub-object (`RunwayParams.refresh`, `src/runway/types.ts`). `refreshLots(cadence, params, ctx)` (`src/runway/refresh.ts:79`) reads `params.refresh.annualGrantValueEur` and `params.refresh.referencePricePerShare`. The signatures above show the design's shape; the code is authoritative.
+
 Price path (H31): `price_y = base × (1 + g)^(y − sessionYear)`, `g` a FRACTION (0.05 = 5 %, from `expectedStockGrowthPct`). `base` = `currentPricePerShare` for dossier lots; H42 (the session-date reference) for refresh tranches.
 
 ### 3.3 Refresh: the plan's structure, the window, the basis (R9, R13, R17)
@@ -224,6 +230,7 @@ Price path (H31): `price_y = base × (1 + g)^(y − sessionYear)`, `g` a FRACTIO
 - **Held shares (R4).** `portfolio.sales` are never replayed (their tax is already in `soldShares`, `realizedGains`, `performanceBudgetConsumed`). RW-15.
 - **Schedule never exceeds held (RW-16).** Per lot, `Σ tranches.shares ≤ heldShares + 1e-6`.
 - **Row set (R8).** `span = [start, end]` from `horizonOf` (`simulate.ts:34-42`), `horizonEnd = start + horizonYears − 1`; `rowSet = [start, min(horizonEnd, span.end)]`. A row after `span.end` but inside the horizon is `stockOnly` (it can exist only when `span.end < horizonEnd`). The N+1 year `span.end` is a row only inside the horizon. `totalTaxHorizon` sums computed rows of `rowSet`. `pendingCsgCarry` is the N+1 deduction not realised inside `rowSet` (zero when that row is inside it; R-f).
+- **Degenerate span (B7, review N3).** An empty plan gives a degenerate engine span (`project.ts:176`). The row set `[start, min(horizonEnd, span.end)]` then reduces to the empty set: no computed row, totals are zero, and the UI shows the empty state (not an error).
 - **Validation (R12).** `validationError` on the EUR views first (FATAL classes, §7.2). Sale-level errors come from `simulatePlan` and become a `RunwayError`.
 - **Frozen rules (D9).** `rulesForYear`; `frozenAssumption` per row.
 
@@ -301,11 +308,14 @@ A throwaway script under `src/runway/__harness__/` (not committed) calls `simula
 ### 7.1 State and wiring
 Parameters live in `App` (`App.tsx:36-40`); a tab switch does not reset them. `Runway` receives `portfolio`, the EUR views, `fx.todayIso` and the parameter state. It never calls a `Portfolio` mutator (R1, RW-11).
 
+**NEW RULE (B4, wave W3b, user decision 2026-12-01): no strategy is preselected on the Runway tab.** With no selection: the flags, the selector (nothing checked), the three-strategy strip and ONE prompt line « Choisissez une stratégie pour afficher le calendrier détaillé. » are shown; the calendar, the chart and the per-year details are gated on the selection. The FATAL line is selection-independent: a FATAL dossier shows the error with or without a selection (the selected strategy's error, else the FIRST error among the three, `Runway.tsx`).
+
 ### 7.2 Layout and validation classes
 1. Header: kicker « Module 2 », title « Calendrier de cession » (the tab keeps « Runway »), deck « Ordre et fractions de cession sous le plafond de {legalThreshold} € » (read from the rules).
 2. Inputs (always visible, 4 fields): renouvellement annuel (EUR de vest, « ordre de grandeur »), prix de référence du renouvellement (H42), cible annuelle (default = legal, ≤ legal), ordre des lots (FIFO / faible gain d'acquisition d'abord, with the R6 notice). The vests-per-year input of rev 3.1 is REMOVED: the cadence is the plan's (R13).
 3. Folded « Hypothèses avancées » (`<details>`, closed): horizon (H41), attente (H41, per tranche), the plan cadence (H33: grant date, cliff, quarterly, sellable days; read-only from the JSON), the sellable default of dossier lots (H44), price growth (fraction shown as %), rules year and frozen flag. Each default shows its hypothesis id and « valeur par défaut, modifiable ».
 4. **FATAL classes (no projection, error line, no number):** every `validationError` string (lots, context, horizon) and any `simulatePlan` throw.
+   **Partial failure (B5, orchestrator decision, review W3b r2 M2): NOT a FATAL state.** When some strategies error and others succeed, the strip shows the successful strategies only; the errored ones are silently omitted in this UI. Surfacing per-strategy errors is deferred to the sale-schedule optimizer design.
 5. **FLAGGED classes (projection runs):** `annualGrossIncome = 0` → « revenu hors RSU non renseigné : TMI indicatif » next to the TMI; non-simulated lots → « {n} lot(s) non simulé(s) : {reason} » (`convert.ts:16-23`); refresh grant that rounds to 0 shares → « renouvellement arrondi à 0 action » (RW-7); grants after the window → « renouvellements à partir de {y} non modélisés (sortie de l'horizon) ».
 6. Summary zone: the calendar of the selected strategy (per lot and per refresh tranche, fraction sold per year from the LEDGER), then the strip (blocked years, overshoot years, TMI max, total tax over computed rows, computed range, D19 totals per strategy).
 7. Chart (Recharts, §7.3): acquisition gain per computed row, selected strategy; stock-only rows are gaps.
@@ -426,6 +436,8 @@ The review probes are reproduced by the §4.4 script before wave 2 turns them in
 - **RW-32 (wave 2, H42 reading, non-zero growth).** Reference 200, g = 0.05, session 2026, grant 2027, cliff tranche 30 000. Adopted reading: vest price in 2028 = 200 × 1.05² = 220.50, so 30 000 / 220.50 floors to **136** shares. Rival reading (reference = the vest price of the first refresh year): 200 × 1.05 = 210, floors to 142. Pin 136.
 - maxTmi (RW-1) 45 %; overshootYears (RW-3, RW-5) 0; overshootYears (RW-4) 1 (2029); residualHeldAtEnd (RW-5) 0; blockedStock (RW-5) 400 000 / 400 000 / 400 000 / 100 000 / 0 (2026–2030).
 
+**Pin provenance (B3, closure).** The RW-8 component figures (`ir`, `ps`, `cehr`, `netProceeds`) and the metric aggregations (§9.4) are pinned in `src/runway/project.test.ts`; they were absent from `StrategyYear` at design time, so the pins were added in wave 2 (§3.1 B1).
+
 ### 9.5 Span and the window
 - **RW-22** dossier-only (RW-5, last sale 2030): span 2026–2031; rows 2032–2035 stock-only (tax null, no bar, excluded from totals).
 - **RW-31 window.** Horizon 10 from 2026: `refreshLots` models grant years 2027–2030 and reports `unmodelledGrantsFrom = 2031`; with horizon 9 the window is 2027–2029 and `unmodelledGrantsFrom = 2030` (the rule `start+horizon−6`).
@@ -517,3 +529,17 @@ N1 (two lot objects), N2 (D19 source decided), N3 (row set and totalTaxHorizon),
 - **A4 Engine-side sellable dates of the real dossier** (blank columns of the older tranches): supplied by the assembler's sellable default (vest + 365 days for RSU), specified in the import design §13 and cross-referenced in §3.8 and §12. The runway consumes it; it does not compute it.
 - Observations recorded: sales 18–48 months post-vest (user report), R-o; the refresh window ends at grant year start+horizon−6, R-p.
 - Probes of the review (§14) are not re-run; the refresh oracles were script-computed in attempt 1.5 and are checked through `simulatePlan` in wave 2.
+
+## 17. Amendments (2026-12-01, closure)
+
+Rev 3.3. Records the design AS IMPLEMENTED (waves 1-3, W3b, the mapper wave). Each item is also noted inline in its section.
+
+- **B1 (§3.1)** `StrategyYear` carries `ir`, `ps`, `activityLevies`, `cehr`, `netProceeds` from `YearTaxResult` (review N1).
+- **B2 (§3.2)** `params.refresh` sub-object replaces the standalone refresh argument (wave 2 D4). Code authoritative.
+- **B3 (§9.3-9.4)** RW-8 component figures and the §9.4 aggregates pinned in `src/runway/project.test.ts`.
+- **B4 (§7.1)** NEW RULE, W3b (user decision 2026-12-01): no strategy preselected; one prompt line; calendar, chart and details gated on selection; FATAL independent of the selection.
+- **B5 (§7.2 item 4)** Partial failure is not FATAL: successful strategies only in the strip; errored ones omitted in this UI (orchestrator decision, W3b r2 M2); per-strategy errors deferred to the sale-schedule optimizer design.
+- **B6 (§0, naming)** `D1`/`D2`/`D3` in review notes are REVIEW ids (W1 review), not SPEC ids. Naming note only.
+- **B7 (§3.4)** Empty plan: degenerate span (`project.ts:176`); rows = horizon ∩ span is the empty set; the UI shows the empty state.
+
+Rev 3.2 → 3.3: no decision changed; §3 and §9 values are unchanged.

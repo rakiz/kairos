@@ -46,7 +46,7 @@ export default function App({ todayIso }: { todayIso?: string } = {}) {
   useFxRates(fx, requiredPairs(portfolio.lots, fx.todayIso), { basis: RULESETS[0].fxRateBasis });
   // Runway inputs live here so a tab switch keeps them (design-runway §7.1).
   const [runwayEdits, setRunwayEdits] = useState<RunwayEdits>({});
-  const [runwayStrategy, setRunwayStrategy] = useState<Strategy>("regular");
+  const [runwayStrategy, setRunwayStrategy] = useState<Strategy | null>(null);
 
   return (
     <div className="min-h-screen">
