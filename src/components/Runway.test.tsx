@@ -10,6 +10,19 @@ import type { ClientContext, Lot } from "../types/domain";
 import { dossierRsu, rwCtx } from "../runway/__fixtures__/rwFixtures";
 import Runway, { type RunwayEdits } from "./Runway";
 
+// A gated engine fault makes one strategy fail while the others still project (§9.1 B5).
+const gate = vi.hoisted(() => ({ armed: false }));
+vi.mock("../engine/simulate", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../engine/simulate")>();
+  return {
+    ...actual,
+    simulatePlan: (input: Parameters<typeof actual.simulatePlan>[0], resolve: Parameters<typeof actual.simulatePlan>[1]) => {
+      if (gate.armed && input.sales.some((sale) => sale.shares > 1600)) throw new Error("boom: simulated per-strategy engine failure");
+      return actual.simulatePlan(input, resolve);
+    },
+  };
+});
+
 const SESSION = "2026-11-30";
 
 // The RW-5 lot: 2 000 shares, vest 200, sellable 2026-01-01, price 200, qualified RSU (§9.1).
@@ -107,6 +120,24 @@ describe("Runway: strip counts (RW-5 under B2, RW-4 under B1)", () => {
     expect(strip.getByRole("row", { name: /B2/ })).toHaveTextContent("4 ans");
     expect(strip.getByRole("row", { name: /B1/ })).toHaveTextContent("1 an");
     expect(screen.queryByText(/Choisissez une stratégie/)).not.toBeInTheDocument();
+  });
+
+  it("an errored strategy shows its error line while the others keep their figures", () => {
+    gate.armed = true;
+    try {
+      renderRunway([rw5Lot()]);
+      const strip = within(screen.getByRole("table", { name: /Bilan des trois stratégies/ }));
+      const b1 = strip.getByRole("row", { name: /B1/ });
+      expect(b1).toHaveTextContent(/Erreur\s*:/);
+      expect(b1).toHaveTextContent("Saisie incohérente");
+      expect(b1.querySelectorAll("td")).toHaveLength(1);
+      expect(strip.getByRole("row", { name: /B2/ })).toHaveTextContent("4 ans");
+      const regular = strip.getByRole("row", { name: /A « vente régulière/ });
+      expect(regular).toHaveTextContent(/ans/);
+      expect(regular.querySelectorAll("td")).toHaveLength(6);
+    } finally {
+      gate.armed = false;
+    }
   });
 });
 

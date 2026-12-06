@@ -155,10 +155,10 @@ function NumberField({ id, label, value, fractionDigits = 0, note, clamp, onComm
   );
 }
 
-// The strategy strip: the three projections side by side, figures only, no ranking (§7.2 item 6).
+// The strategy strip: the three projections side by side, figures or each strategy's own error line (§7.2 item 6, §9.1 B5).
 function StripTable({ results, lots, indicativeTmi }: { results: readonly (StrategyResult | RunwayError)[]; lots: readonly EngineLot[]; indicativeTmi: boolean }) {
   const { lines } = adviceOf(results, lots);
-  const projected = results.filter((result): result is StrategyResult => !isRunwayError(result));
+  const linesByStrategy = new Map(lines.map((line) => [line.strategy, line]));
   return (
     <table className="w-full border-collapse font-serif text-table">
       <caption className="mb-2 text-left font-serif text-note italic text-ink-muted">
@@ -176,11 +176,22 @@ function StripTable({ results, lots, indicativeTmi }: { results: readonly (Strat
         </tr>
       </thead>
       <tbody>
-        {lines.map((line, index) => {
-          const totals = d19TotalsOf(projected[index]);
+        {results.map((result, index) => {
+          const strategy = STRATEGIES[index];
+          if (isRunwayError(result)) {
+            return (
+              <tr key={strategy} className="border-b border-hair">
+                <th scope="row" className="px-2 py-2 text-left font-normal">{READ_ONLY_LABEL[strategy]}</th>
+                <td colSpan={6} className="px-2 py-2 font-serif text-note text-ink">{errorLine(explainEngineError(result.error).text)}</td>
+              </tr>
+            );
+          }
+          // Safe: adviceOf emits one line for every projected result.
+          const line = linesByStrategy.get(result.strategy)!;
+          const totals = d19TotalsOf(result);
           return (
-            <tr key={line.strategy} className="border-b border-hair">
-              <th scope="row" className="px-2 py-2 text-left font-normal">{READ_ONLY_LABEL[line.strategy]}</th>
+            <tr key={strategy} className="border-b border-hair">
+              <th scope="row" className="px-2 py-2 text-left font-normal">{READ_ONLY_LABEL[strategy]}</th>
               <td className="px-2 py-2 text-right tabular"><Amount value={line.blockedYears} unit="ans" /></td>
               <td className="px-2 py-2 text-right tabular"><Amount value={line.overshootYears} unit="ans" /></td>
               <td className="px-2 py-2 text-right tabular">

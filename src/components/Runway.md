@@ -14,4 +14,6 @@ Read-only: no `Portfolio` mutator is called (RW-11: static scan of the sources a
 
 FATAL messages go through `explainEngineError` (`util/engineMessages.ts`): French wording, no internal parameter names.
 
+The strip keeps one row per strategy in `STRATEGIES` order (§9.1 B5): a projected strategy shows its figures, while a strategy that failed on its own shows its strategy label and a single cell spanning the six figure columns with its French error line (`errorLine(explainEngineError(...).text)`). The other strategies keep their figures, and the global FATAL block still replaces the whole projection when the selected strategy errors or all three fail.
+
 RULE-DEVIATION markers (R4): `InputsSection`, `Runway` and `ProjectionSection` are longer than one page; each composes one screen block over a single set of computed values.
