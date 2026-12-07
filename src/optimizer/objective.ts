@@ -26,7 +26,9 @@ export function wMetric(rows: readonly { year: number; net: number }[], r: numbe
   return sum;
 }
 
-const netOf = (row: YearPlanResult): { year: number; net: number } => ({
+// Exported for the cross-scoring re-weight (§5.5): the profiles re-discount the same rows under their
+// own r without a fresh simulatePlan call.
+export const netOf = (row: YearPlanResult): { year: number; net: number } => ({
   year: row.year,
   net: row.result.proceeds - row.result.totalTax,
 });
@@ -106,7 +108,9 @@ interface Residuals {
 
 // The residual at E (§3.5): every held share, valued gross on the price path at E; the sellable-by-E part
 // is also kept apart for the grossResidual valuation of W (Q-H ii).
-function residualsOf(
+// Exported for the Q-H(ii) grossResidual re-weight (§5.5): the sellable-by-E residual at the E price,
+// computed from the same ledger arithmetic as the objective's own evaluation.
+export function residualsOf(
   lots: readonly EngineLot[],
   tranches: readonly { lotId: string; shares: number }[],
   params: RunwayParams,
