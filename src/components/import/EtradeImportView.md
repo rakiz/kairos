@@ -8,19 +8,22 @@ derives the roles (`rolesOf`), the snapshot identities (`holdingIdentities`) and
 admitted files only), then runs the pure mapper when a G&L and a benefit file are admitted and the horizon is a valid date.
 
 Layout: kicker, one framing sentence with the « cas type » action (`CasTypeButton`, shown when the `demo` prop is given),
-the privacy notice (once), then three `ImportField` blocks (G&L required, benefit required, snapshot optional), the horizon
-date, the gate message and, when ready, the report.
+the demo status and the privacy notice (once), then three `ImportField` blocks (G&L required, benefit required, snapshot
+optional), the horizon date, the gate message and, when ready, the read zones and the completion slot. The commit report
+is owned by `App.tsx` and rendered in Z0 (`DossierContinuity.tsx`), not in this view.
 
 Takes the App's FX store as the required `fx` prop (the preview converts with `fx.todayIso` as its day, passed on to `LotsTable`).
 The optional `demo` prop (`{ lotCount, loadDemo }`) carries the App's portfolio demo loader: this view does not own the
 portfolio. App.tsx passes it on the Import tab (App.tsx:101), so the « cas type » action is rendered in the app.
 
-Part B mount point: the `completionSlot` prop receives `{ result, horizonDate, reset, report }` and renders inside
-`data-slot="completion"`. Nothing is committed here. App.tsx mounts it on the Import tab (App.tsx:97-111), with `ImportCompletion` as the slot.
+Part B mount point: the `completionSlot` prop receives `{ result, horizonDate, reset }` and renders inside
+`data-slot="completion"`. Nothing is committed here. App.tsx mounts it on the Import tab, with `ImportCompletion` as the
+slot; App wires the commit's `report` callback directly to its own state, so the report survives a tab switch.
 
 RULE-DEVIATION R4 (attempt 5.1): the EtradeImportView function is ~87 lines (not the file length); the wiring is kept in one place.
 
-attempt 9.4 addendum: `CompletionState` also carries `reset()` (clears the session after a commit) and `report(summary)` (shows the count-only summary above the view). The summary block is rendered when set.
+`CompletionState` carries `reset()` to clear the session after a commit. The demo status and `PRIVACY_NOTICE` stay in
+the view; the post-commit report moved out with W2.
 
 wave 3: the horizon date carries its explanation under the input (§6.5, verbatim); the read view (`LotsTable` and the
 reconciliation sections) is a closed zone (`ReadFieldsZone`); the commit status line reports the dropped lines.

@@ -9,3 +9,9 @@ Tests for `App` under jsdom (13 cases: six via `it.each`, seven named cases, enu
 6. Tab underline: the active tab (Import by default) carries `after:right-0` and not `after:right-full`; the inactive tab (Diagnostic) carries `after:right-full` and not `after:right-0`. Class assertion, since jsdom does not compute `::after` styles.
 7. A Runway input (target) edited, then a tab switch and back: the edited value and the selected strategy (B2) are kept (design-runway §7.1; the parameters live in `App`). Runs on the Diagnostic demo dossier; the B2 radio is still checked after the switch, so the Runway tab has lots.
 attempt 9.5: the Import tab mounts the import view; the test asserts the amended privacy notice (the files stay in the browser, and the displayed-price FX conversion sends only the currency pair and the dates — no amount, no identity — to frankfurter.dev).
+
+Z0 continuity tests: the persistence statement follows the observed value of `DOSSIER_PERSISTED` after loading the demo;
+a full commit through fabricated clean-dossier files (G&L, benefit and holding, the horizon set to the fixture's date)
+checks the report and the `distinctHypotheses` count of the persisted dossier, then checks both survive a Diagnostic
+round-trip and that « Voir le diagnostic » activates the Diagnostic tab without changing `location`. The same case
+then replaces the dossier at the import tab's replace-confirm: the report is cleared and Z0 states the demo counts.

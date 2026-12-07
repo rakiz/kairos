@@ -190,6 +190,8 @@ describe("CasTypeButton (the « cas type » action)", () => {
     const loadDemo = vi.fn();
     render(<EtradeImportView fx={previewFx()} demo={{ lotCount: 3, loadDemo }} />);
     fireEvent.click(screen.getByRole("button", { name: "Remplacer par le cas type" }));
+    expect(screen.getByText(/Les réponses saisies ici ne sont pas conservées : un nouvel import les redemande\./)).toBeInTheDocument();
+    expect(screen.getByText(/Un lot déjà présent n'est pas remplacé \(identifiant\)\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
     expect(loadDemo).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Remplacer par le cas type" }));

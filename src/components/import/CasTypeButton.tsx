@@ -19,9 +19,12 @@ export default function CasTypeButton({ lotCount, loadDemo }: CasTypeButtonProps
     return <button type="button" className={ACTION} onClick={() => setConfirming(true)}>Remplacer par le cas type</button>;
   }
   return (
-    <span className="inline-flex gap-4">
+    <span className="inline-flex flex-wrap items-baseline gap-4">
       <button type="button" className={ACTION} onClick={() => { setConfirming(false); loadDemo(); }}>Confirmer le remplacement</button>
       <button type="button" className={ACTION} onClick={() => setConfirming(false)}>Annuler</button>
+      <span className="w-full font-serif text-note italic text-ink-muted">
+        Les réponses saisies ici ne sont pas conservées : un nouvel import les redemande. Un lot déjà présent n'est pas remplacé (identifiant).
+      </span>
     </span>
   );
 }

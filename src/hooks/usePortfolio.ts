@@ -35,6 +35,10 @@ export interface Portfolio {
   resetDemo: () => void;
 }
 
+// The boundary the continuity panel reads to state whether the dossier survives a reload. The persistence layer
+// flips this flag where it is implemented; components only receive its value, never inspect storage themselves.
+export const DOSSIER_PERSISTED: boolean = false;
+
 // In-memory state only. Persistence (localStorage, .json) is wave 4.
 export function usePortfolio(): Portfolio {
   const [lots, setLotsState] = useState<readonly Lot[]>([]);

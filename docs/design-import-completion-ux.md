@@ -210,6 +210,8 @@ The defaulted vest price (b) and the defaulted vested price (b′) have NO simul
 
 ## 6. Screen organisation and summary zone
 
+> *SUPERSEDED (2026-12-07, rev 1) : see docs/design-import-ux-redesign.md §3 A/B and §0 — the zones by question, the gate at the top of the completion and the summary replace §6 intro, §6.1 and §6.3. §6.2 is AMENDED (order, Z0-Z2). §6.4, §6.5 and the data contracts of §3-§5 stand.*
+
 ### 6.1 Summary zone (always visible)
 
 One line PER HYPOTHESIS KIND (field), with its count and a link to its zone. Lines (French):
@@ -281,6 +283,8 @@ UI helper (W1): `withEntry` moves from `LotBlockingFields.tsx` to `src/component
 
 ### 7.3 Wave 3 — UI regroup (green, committable)
 
+> *SUPERSEDED (2026-12-07, rev 1) : see docs/design-import-ux-redesign.md §6 (waves W1-W3) — the gate rewrite, the continuity panel and the zone order replace this wave's list.*
+
 - `ImportCompletion.tsx`: computes ONE summary object (W6), passes `blockingCount` to `CommitGate`; the added filter at `:49-50` is kept.
 - `CompletionForm.tsx`: section order of §6.2.
 - `LotBlockingFields.tsx`: SPLIT and DELETED. Parts go to `LotCorrections.tsx` (per-grant `<details>` table, replacing VestProposals, DiscountProposals, SellableDates, GrantDates) and `RemainingGaps.tsx` (§6.3). `BudgetAddends` goes to `RemainingGaps`. `withEntry` → `formEntries.ts`.
@@ -324,6 +328,7 @@ Acceptance:
 - A4 (wave 1) sellable precedence: blocked-row date present → no entry; absent → RSU vest + 365 days, ESPP purchase date, as `hypothese` (re-pinned by §13).
 - A5 (wave 2) `commitPayload`: committed lots = non-blocked lots; every grant entry is on every lot of its grant (N1); year entries on the year.
 - A6 (wave 3) summary lines per kind with counts; the sellable lines per lot kind (§13); every zone closed by default (no `open` attribute); the gate opens after the failing-check acknowledgement; the commit message count equals `blockingCount`.
+  *SUPERSEDED (2026-12-07, rev 1) : see docs/design-import-ux-redesign.md §5 (AC1-AC7 and AC9-AC18) — A6 is replaced by the testable criteria of that document.*
 - A7 (wave 4) a committed lot with entries shows its caption in the Diagnostic lot row; a grant entry shows on each lot of the grant.
 
 ## 9. Risks, deviations and blast radius

@@ -6,7 +6,6 @@ import {
   admitFiles, admittedFiles, inputFrom, PRIVACY_NOTICE, recognitionsOf, rolesOf, todayIso,
   type Field, type FieldEntry, type IngestedFile,
 } from "../../io/importInput";
-import type { ImportSummary } from "../../io/completion";
 import { isIsoDate } from "../../util/guards";
 import ImportField from "./ImportField";
 import CasTypeButton from "./CasTypeButton";
@@ -21,8 +20,6 @@ export interface CompletionState {
   horizonDate: string;
   // Clears the import session (files, overrides, snapshot). Called after a successful commit.
   reset: () => void;
-  // Shows the count-only summary of a committed import above the view.
-  report: (summary: ImportSummary) => void;
 }
 
 interface EtradeImportViewProps {
@@ -44,7 +41,6 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [chosenSnapshot, setChosenSnapshot] = useState("");
   const [horizonDate, setHorizonDate] = useState(() => todayIso());
-  const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [demoLoaded, setDemoLoaded] = useState(false);
   const nextId = useRef(1);
 
@@ -94,14 +90,6 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
         </p>
       )}
       <p className="font-serif text-note text-ink-muted">{PRIVACY_NOTICE}</p>
-      {summary !== null && (
-        <p role="status" className="m-0 font-serif text-note text-ink">
-          Import ajouté : {summary.rsuLots} lot(s) RSU, {summary.esppLots} lot(s) ESPP, {summary.sales} vente(s) après horizon, {summary.realizedYears} année(s) de plus-values
-          {summary.skippedYears > 0 ? `, ${summary.skippedYears} année(s) non reprise(s)` : ""}
-          {summary.droppedLines > 0 ? `, ${summary.droppedLines} ligne(s) rejetée(s) ou en conflit` : ""}
-          {summary.skippedLotIds.length > 0 ? `, ${summary.skippedLotIds.length} lot(s) ignoré(s), identifiant déjà présent : ${summary.skippedLotIds.join(", ")}` : ""}.
-        </p>
-      )}
       <ImportField field="gl" required entries={entries.filter((entry) => entry.field === "gl")} roles={roles} onRead={(files) => addFiles("gl", files)} />
       <ImportField field="benefit" required entries={entries.filter((entry) => entry.field === "benefit")} roles={roles} onRead={(files) => addFiles("benefit", files)} />
       <ImportField field="snapshot" required={false} entries={entries.filter((entry) => entry.field === "snapshot")} roles={roles} onRead={(files) => addFiles("snapshot", files)} />
@@ -119,7 +107,7 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
             <ReadFieldsZone result={result} fx={fx} />
           </div>
           <div data-slot="completion" className="mt-8">
-            {completionSlot !== undefined ? completionSlot({ result, horizonDate, reset, report: setSummary }) : null}
+            {completionSlot !== undefined ? completionSlot({ result, horizonDate, reset }) : null}
           </div>
         </>
       )}
