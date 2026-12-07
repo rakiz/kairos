@@ -12,3 +12,6 @@ Added in attempt 4.3:
 - The base-0 rule (vest price 0: sold whole, room untouched for the capped lot).
 - The per-type candidate order (FIFO by id, low-acquisition-first by vest price).
 - RW-18 engine half: the acquisition-year tax and the budget are equal with and without projected sales; accumulating the sales into `soldShares` makes `simulatePlan` refuse the input (regression pin of the two-object discipline).
+
+Added in wave O1 (optimizer design §6.2):
+- Plan mode (`buildSchedule(..., plan)`): OPT-2 at schedule level (pace 1 in 2026 and 2027 → 1 500 sh 2026-11-30, 500 sh 2027-01-01, reason `optimized`); OPT-17 (the plan-mode anchor is `availableFromDate`, never the B1/B2 anchor, even with `waitYears` set); absent pace = 0; `"all"` sells the whole held pool; `"palier"` sells exactly `floor(m · S_y)` backlog shares (500 in 2026, 375 in 2027; fresh vest-year lots excluded per F-3); a per-type lot sells whole on its mapped date (exactly that date) or never (null); boundary refusals (R5): a missing per-type entry, a `"palier"` pace without `maxYearShare` in (0, 1], a negative pace, `maxYearShare` > 1.

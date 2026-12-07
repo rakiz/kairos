@@ -9,3 +9,4 @@
   otherwise the latest available, flagged `frozenAssumption` and `noRulesForYear`. An empty list throws `TaxRulesError`.
 
 - `runwayDefaultsOf(rules)`: the ruleset block when present, else `BUILTIN_RUNWAY_DEFAULTS` (`parseTaxRules.ts`).
+- `optimizerDefaultsOf(rules)`: the ruleset block when present, else `BUILTIN_OPTIMIZER_DEFAULTS` (`parseTaxRules.ts`). A present block is merged key by key with the built-in copy at parse time.

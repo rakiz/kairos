@@ -13,3 +13,4 @@ Types mirroring `config/tax-rules-2026.json` one-to-one, plus the override shape
 additively to `TaxRules` so that `parseTaxRules` can return it; not a tax parameter.
 
 - `RefreshCadence` and `RunwayDefaults` (runway design §8.3). `TaxRules.runwayDefaults` is optional: absent in the parsed object when the JSON key is absent.
+- `OptimizerDefaults` (optimizer design §8.1, DV-1). `TaxRules.optimizerDefaults` is optional: absent in the parsed object when the JSON key is absent. `paceSteps` strictly increasing and containing 1; `maxPasses` / `maxEvaluationsPerSeed` integers ≥ 1; `tmiCeilingDefault` in (0, 1) or null; `maxYearShareDefault` in (0, 1] or null; `terminalValuationDefault` `netLiquidation` | `grossResidual`.

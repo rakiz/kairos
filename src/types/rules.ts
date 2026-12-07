@@ -77,6 +77,20 @@ export interface RunwayDefaults {
   refreshCadence: RefreshCadence;
 }
 
+// Optimizer planning and solver defaults (optimizer design §8.1, DV-1). Editorial, not tax law.
+export interface OptimizerDefaults {
+  // Pace grid values p·target (euro room per year); strictly increasing, contains 1 (the legal-cap step).
+  paceSteps: number[];
+  maxPasses: number;
+  maxEvaluationsPerSeed: number;
+  avoidCehrDefault: boolean;
+  // null = no TMI ceiling; a bracket rate in (0, 1) otherwise.
+  tmiCeilingDefault: number | null;
+  // null = no palier; a fraction in (0, 1] of the stock held at the start of the year (rolling basis).
+  maxYearShareDefault: number | null;
+  terminalValuationDefault: "netLiquidation" | "grossResidual";
+}
+
 // Mirror of tax-rules-2026.json (design §2). Structure only: schemaVersion
 // does not track law changes (S5); a law change is a new taxYear file.
 export interface TaxRules {
@@ -137,6 +151,8 @@ export interface TaxRules {
   hypotheses: Hypothesis[];
   // Optional (runway design §8.3): absent in the JSON means the built-in copy applies (runwayDefaultsOf).
   runwayDefaults?: RunwayDefaults;
+  // Optional (optimizer design §8.1): absent in the JSON means the built-in copy applies (optimizerDefaultsOf).
+  optimizerDefaults?: OptimizerDefaults;
 }
 
 // Whole-collection override (D15c). A patch array merges entries by id;

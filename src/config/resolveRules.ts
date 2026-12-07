@@ -1,8 +1,8 @@
-import type { EffectiveRules, RuleOverrides, RunwayDefaults, TaxRules } from "../types/rules";
+import type { EffectiveRules, OptimizerDefaults, RuleOverrides, RunwayDefaults, TaxRules } from "../types/rules";
 import type { ResolvedYearRules } from "../types/api";
 import { isObject } from "../util/guards";
 import { join, ROOT, TaxRulesError, type Obj } from "./fields";
-import { BUILTIN_RUNWAY_DEFAULTS, parseTaxRules } from "./parseTaxRules";
+import { BUILTIN_OPTIMIZER_DEFAULTS, BUILTIN_RUNWAY_DEFAULTS, parseTaxRules } from "./parseTaxRules";
 
 // Keys that would reach Object.prototype through a plain-object merge: refused explicitly (R7).
 const FORBIDDEN_KEYS: readonly string[] = ["__proto__", "constructor", "prototype"];
@@ -92,4 +92,10 @@ export function rulesForYear(rulesets: readonly TaxRules[], year: number): Resol
 // Runway planning defaults of a ruleset: the JSON block when present, else the built-in copy (runway design §8.3).
 export function runwayDefaultsOf(rules: TaxRules): RunwayDefaults {
   return rules.runwayDefaults ?? BUILTIN_RUNWAY_DEFAULTS;
+}
+
+// Optimizer planning defaults of a ruleset: the JSON block when present, else the built-in copy
+// (optimizer design §8.1). A present block is merged key by key with the built-in copy at parse time.
+export function optimizerDefaultsOf(rules: TaxRules): OptimizerDefaults {
+  return rules.optimizerDefaults ?? BUILTIN_OPTIMIZER_DEFAULTS;
 }

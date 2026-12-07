@@ -73,6 +73,15 @@
       "sellableDays": 365
     }
   },
+  "optimizerDefaults": {
+    "paceSteps": [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5],
+    "maxPasses": 4,
+    "maxEvaluationsPerSeed": 1536,
+    "avoidCehrDefault": true,
+    "tmiCeilingDefault": null,
+    "maxYearShareDefault": 0.25,
+    "terminalValuationDefault": "netLiquidation"
+  },
   "hypotheses": [
     { "id": "H1", "claim": "50 % allowance on qualified gain, IR only (S8)", "status": "pending", "source": "BOFiP to cite" },
     { "id": "H2", "claim": "Over-cap fraction taxed as salary: CSG/CRDS 9.7 % + employee contribution 10 %", "status": "pending", "source": "BOFiP to cite" },

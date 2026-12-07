@@ -8,7 +8,7 @@ import { buildSchedule, targetRoomFor } from "./schedule";
 import { refreshLots, refreshTranches } from "./refresh";
 import { runwayDefaultsOf } from "../config/resolveRules";
 import type { RsuLot } from "../types/domain";
-import type { EngineLot, RunwayParams, SaleTranche, Strategy } from "./types";
+import type { EngineLot, PlanVector, RunwayParams, SaleTranche, Strategy } from "./types";
 import { dossierEspp, dossierRsu, rwCtx, rwParams, salesOf } from "./__fixtures__/rwFixtures";
 
 const ctx = rwCtx();
@@ -283,5 +283,106 @@ describe("RW-18, engine half: the projection never touches the engine copies", (
     const accumulated = { ...espp.lot, soldShares: 1000 };
     expect(() => simulatePlan(input([accumulated], salesOf(tranches, [espp]), ctxPayroll), resolve))
       .toThrow(/cumulative sales exceed/);
+  });
+});
+
+// Plan mode (optimizer design §6.2): the `plan` argument bypasses the strategy semantics; OPT-2/OPT-17 land here.
+describe("buildSchedule, plan mode (optimizer design §4.1, §6.2)", () => {
+  // RW-1 lot: 2 000 shares, vest 200, sellable 2026-01-01, the runway default session (2026-11-30).
+  const planOf = (
+    paceByYear: ReadonlyMap<number, number | "all" | "palier">,
+    perTypeSaleDate: ReadonlyMap<string, string | null>,
+    maxYearShare: number | null = null,
+  ): PlanVector => ({ paceByYear, perTypeSaleDate, maxYearShare });
+  const noPerType = new Map<string, string | null>();
+
+  it("OPT-2 (schedule level): pace 1 in 2026 and 2027 reproduces the regular tranches with reason optimized", () => {
+    const plan = planOf(new Map([[2026, 1], [2027, 1]]), noPerType);
+    const { tranches } = buildSchedule([QUALIFIED_2000], rwParams(), RULES, ctx, "regular", plan);
+    expect(tranches.map((t) => [t.year, t.saleDate, t.shares, t.reason])).toEqual([
+      [2026, "2026-11-30", 1500, "optimized"],
+      [2027, "2027-01-01", 500, "optimized"],
+    ]);
+  });
+
+  it("OPT-17: with waitYears > 0 the first plan-mode sale date is saleDateIn(availableFromDate, y), never the B1/B2 anchor", () => {
+    const plan = planOf(new Map([[2026, 1]]), noPerType);
+    const { tranches } = buildSchedule([QUALIFIED_2000], rwParams({ waitYears: 3 }), RULES, ctx, "waitThenCapped", plan);
+    expect(tranches[0]).toMatchObject({ year: 2026, saleDate: "2026-11-30" });
+    // Never the B2 anchor (sellable + 3 years = 2029), even when waitYears is set.
+    expect(tranches.every((t) => t.saleDate < "2029-01-01")).toBe(true);
+  });
+
+  it("an absent pace behaves as pace 0 (no qualified sale)", () => {
+    const { tranches } = buildSchedule([QUALIFIED_2000], rwParams(), RULES, ctx, "regular", planOf(new Map(), noPerType));
+    expect(tranches).toHaveLength(0);
+  });
+
+  it("the \"all\" pace sells the whole held pool in one year, ignoring the room", () => {
+    const plan = planOf(new Map([[2026, "all"]]), noPerType);
+    const { tranches } = buildSchedule([QUALIFIED_2000], rwParams(), RULES, ctx, "regular", plan);
+    expect(tranches.map((t) => [t.year, t.shares, t.reason])).toEqual([[2026, 2000, "optimized"]]);
+  });
+
+  it("the \"palier\" pace sells exactly floor(m · S_y) backlog shares: 500 in 2026, 375 in 2027", () => {
+    const fPal = dossierRsu({
+      id: "FPAL", shares: 2000, vestPricePerShare: 200, currentPricePerShare: 200,
+      grantDate: "2023-03-01", vestDate: "2024-03-01", availableFromDate: "2026-01-01",
+    });
+    const plan = planOf(new Map([[2026, "palier"], [2027, "palier"]]), noPerType, 0.25);
+    const { tranches } = buildSchedule([fPal], rwParams(), RULES, ctx, "regular", plan);
+    expect(tranches.map((t) => [t.year, t.saleDate, t.shares])).toEqual([
+      [2026, "2026-11-30", 500],
+      [2027, "2027-01-01", 375],
+    ]);
+    expect(tranches.every((t) => t.reason === "optimized")).toBe(true);
+  });
+
+  it("the palier ignores lots acquired in y (F-3): a fresh 2027 lot is not sold by the 2027 palier step", () => {
+    const backlog = dossierRsu({
+      id: "B", shares: 2000, vestPricePerShare: 200, currentPricePerShare: 200,
+      grantDate: "2023-03-01", vestDate: "2024-03-01", availableFromDate: "2026-01-01",
+    });
+    const fresh = dossierRsu({
+      id: "F", shares: 100, vestPricePerShare: 200, currentPricePerShare: 200,
+      grantDate: "2026-03-01", vestDate: "2027-03-01", availableFromDate: "2027-06-01",
+    });
+    const plan = planOf(new Map([[2027, "palier"]]), noPerType, 0.25);
+    const { tranches } = buildSchedule([backlog, fresh], rwParams(), RULES, ctx, "regular", plan);
+    expect(tranches.map((t) => [t.lotId, t.shares])).toEqual([["B", 500]]);
+  });
+
+  it("a per-type lot sells whole on its mapped date, exactly that date, with reason optimized", () => {
+    const espp = dossierEspp({
+      id: "E", shares: 1000, currentPricePerShare: 150, availableFromDate: "2026-03-01", purchaseDate: "2026-03-01",
+    });
+    const plan = planOf(new Map(), new Map([["E", "2028-05-02"]]));
+    const { tranches } = buildSchedule([espp], rwParams(), RULES, ctx, "regular", plan);
+    expect(tranches.map((t) => [t.year, t.saleDate, t.shares, t.reason])).toEqual([
+      [2028, "2028-05-02", 1000, "optimized"],
+    ]);
+  });
+
+  it("a per-type lot mapped to null is never sold", () => {
+    const espp = dossierEspp({
+      id: "E", shares: 1000, currentPricePerShare: 150, availableFromDate: "2026-03-01", purchaseDate: "2026-03-01",
+    });
+    const plan = planOf(new Map([[2026, 1]]), new Map([["E", null]]));
+    const { tranches } = buildSchedule([espp, QUALIFIED_2000], rwParams({ horizonYears: 2, waitYears: 1 }), RULES, ctx, "regular", plan);
+    expect(tranches.every((t) => t.lotId !== "E")).toBe(true);
+  });
+
+  it("boundary (R5): a plan without a per-type entry, a palier pace without maxYearShare, and a bad pace are refused", () => {
+    const espp = dossierEspp({
+      id: "E", shares: 1000, currentPricePerShare: 150, availableFromDate: "2026-03-01", purchaseDate: "2026-03-01",
+    });
+    const missing = planOf(new Map(), new Map());
+    expect(() => buildSchedule([espp], rwParams(), RULES, ctx, "regular", missing)).toThrow(/perTypeSaleDate/);
+    const palierNoShare = planOf(new Map([[2026, "palier"]]), noPerType, null);
+    expect(() => buildSchedule([QUALIFIED_2000], rwParams(), RULES, ctx, "regular", palierNoShare)).toThrow(/maxYearShare/);
+    const negativePace = planOf(new Map([[2026, -0.5]]), noPerType);
+    expect(() => buildSchedule([QUALIFIED_2000], rwParams(), RULES, ctx, "regular", negativePace)).toThrow(/pace/);
+    const badShare = planOf(new Map([[2026, "palier"]]), noPerType, 1.5);
+    expect(() => buildSchedule([QUALIFIED_2000], rwParams(), RULES, ctx, "regular", badShare)).toThrow(/maxYearShare/);
   });
 });

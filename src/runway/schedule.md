@@ -3,7 +3,11 @@
 Projected sale calendar of one strategy (runway design §3.2, §3.5, §4.1, §5).
 
 - `targetRoomFor(target, priorRealizedQualifiedGain)`: `max(0, target - prior)` (H38).
-- `buildSchedule(lots, params, rules, ctx, strategy)`: year by year from the session year to `start + horizon - 1`.
+- `saleDateIn(anchor, year, params)`: max(anchor, the year's floor — the session day in the session year, else 1 January) (H34). Exported for the optimizer's candidate dates (optimizer design §6.3).
+- `buildSchedule(lots, params, rules, ctx, strategy, plan?)`: year by year from the session year to `start + horizon - 1`.
+  - With `plan` (optimizer design §6.2), the strategy semantics are bypassed: the anchor is `availableFromDate` for EVERY lot (N-5, OPT-17), every tranche is `reason = "optimized"` (R-11), and per-type lots sell whole on their mapped date (exactly that date) or never (null).
+  - Plan mode, qualified branch, one value per year: a numeric pace `p` (room = `max(0, p · target - prior)`, the regular greedy), `"all"` (the whole held pool, room ignored), `"palier"` (exactly `floor(maxYearShare · S_y)` backlog shares — pre-existing lots acquired before `y`, sellable by `y-12-31`, held at the start of `y`, per-type included in the base `S_y`, qualified-only sales, H56/H57; lots floored to 1e-6 / integer, in candidate order), or absent (pace 0).
+  - `plan.maxYearShare` must be in (0, 1] when a `"palier"` pace is used; every per-type lot needs an entry (boundary, R5). Absent `plan` = today's behavior, bit-identical.
   - Per-type lots (ESPP, non-qualified RSU) sell whole in their first sellable year, under every strategy (H36a, H36b), without using room.
   - Qualified RSU: anchor = sellable date (regular) or sellable + `waitYears` (B1, B2), per tranche (R14). Sale date = max(anchor, the year's floor) (H34).
   - Under regular and B2 the room is the target less the year's prior realised qualified gain; each sale consumes `shares x basis`. Dossier shares round down to 1e-6; refresh shares round down to an integer (H39). A tranche that fits in the room sells whole, exactly.

@@ -2,6 +2,7 @@
 
 Projection of one strategy (runway design §3.2, §3.4, §8.1).
 
+- `messageOf(error)`, `fatalMessage(lots, params, rules, ctx)` and `engineSales(tranches, lots, params, ctx)` are exported for the optimizer (optimizer design §6.3); same implementations, no behavior change.
 - `projectStrategy(lots, params, rules, ctx, strategy, resolveRules, cadence)`: returns a `StrategyResult` or a `RunwayError`.
   1. FATAL first (R12): session parameters and the target (`checkRunwayParams`, `checkTargetAgainstRules`), then `validationError` on the dossier lots. A FATAL result runs no projection.
   2. Refresh lots of the window (`refreshLots`), then the schedule on the LEDGER (`buildSchedule`).

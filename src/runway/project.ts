@@ -21,12 +21,12 @@ import type {
 
 const OVERSHOOT_EPS = 0.005;
 
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
 // FATAL checks first (R12, §7.2): the session parameters, the target against the legal threshold, then the EUR views.
-function fatalMessage(lots: readonly EngineLot[], params: RunwayParams, rules: TaxRules, ctx: ClientContext): string | null {
+export function fatalMessage(lots: readonly EngineLot[], params: RunwayParams, rules: TaxRules, ctx: ClientContext): string | null {
   try {
     checkRunwayParams(params);
     checkTargetAgainstRules(params, rules);
@@ -41,7 +41,7 @@ function isQualifiedRsu(lot: Lot): boolean {
 }
 
 // Engine sales of the calendar: the sale price is the lot's current price on the price path of the sale year (H31).
-function engineSales(tranches: readonly SaleTranche[], lots: readonly EngineLot[], params: RunwayParams, ctx: ClientContext): SaleEvent[] {
+export function engineSales(tranches: readonly SaleTranche[], lots: readonly EngineLot[], params: RunwayParams, ctx: ClientContext): SaleEvent[] {
   return tranches.map((tranche) => {
     const hit = lots.find((entry) => entry.lot.id === tranche.lotId);
     if (hit === undefined) throw new Error(`no engine lot "${tranche.lotId}"`);

@@ -1,4 +1,4 @@
-import type { RefreshCadence, RunwayDefaults, TaxRules } from "../types/rules";
+import type { OptimizerDefaults, RefreshCadence, RunwayDefaults, TaxRules } from "../types/rules";
 import type { CapitalGainsRegime } from "../types/domain";
 import { isIsoDate } from "../util/guards";
 import {
@@ -25,13 +25,14 @@ import {
 const TOP_KEYS = [
   "schemaVersion", "taxYear", "sources", "legalThreshold", "qualifiedPlan", "socialLevies",
   "flatTax", "capitalGains", "cessionRegime", "csgDeductible", "incomeTax", "cehr", "espp", "yieldDefaults", "pedagogy",
-  "stressScenarios", "fxRateBasis", "hypotheses", "runwayDefaults",
+  "stressScenarios", "fxRateBasis", "hypotheses", "runwayDefaults", "optimizerDefaults",
 ] as const;
 const LOSS = ["realizedCap", "vestBasis"] as const;
 const QUALIFIED_BASE = ["gross", "afterAllowance"] as const;
 const CSG_TIMING = ["nPlusOne", "none"] as const;
 const REGIMES: readonly CapitalGainsRegime[] = ["PFU", "BAREME"];
 const FX_BASIS = ["spotAtDate"] as const;
+const TERMINAL_VALUATIONS = ["netLiquidation", "grossResidual"] as const;
 
 function parseSources(value: unknown, path: string): string[] {
   if (!Array.isArray(value) || value.length === 0) {
@@ -261,6 +262,84 @@ export function parseRunwayDefaults(value: unknown, path: string): RunwayDefault
   };
 }
 
+
+// Optimizer planning and solver defaults (optimizer design §8.1, DV-1). Editorial, not tax law.
+// Frozen by wave S (report §6): maxEvaluationsPerSeed = 2 × the §5.4 per-seed bound.
+export const BUILTIN_OPTIMIZER_DEFAULTS: OptimizerDefaults = {
+  paceSteps: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5],
+  maxPasses: 4,
+  maxEvaluationsPerSeed: 1536,
+  avoidCehrDefault: true,
+  tmiCeilingDefault: null,
+  maxYearShareDefault: 0.25,
+  terminalValuationDefault: "netLiquidation",
+};
+const OPTIMIZER_KEYS = [
+  "paceSteps", "maxPasses", "maxEvaluationsPerSeed", "avoidCehrDefault",
+  "tmiCeilingDefault", "maxYearShareDefault", "terminalValuationDefault",
+] as const;
+
+function parsePaceSteps(value: unknown, path: string): number[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new TaxRulesError(path, "expected a non-empty array");
+  }
+  const steps: unknown[] = value;
+  const parsed = steps.map((item, index) => asNumber(item, `${path}[${index}]`, { min: 0 }));
+  for (let index = 1; index < parsed.length; index += 1) {
+    if (parsed[index] <= parsed[index - 1]) {
+      throw new TaxRulesError(`${path}[${index}]`, "must be strictly increasing");
+    }
+  }
+  if (!parsed.includes(1)) throw new TaxRulesError(path, "must contain 1");
+  return parsed;
+}
+
+// `inclusiveMax` distinguishes the TMI ceiling (0, 1) from the palier fraction (0, 1].
+function parseNullableRate(value: unknown, path: string, inclusiveMax: boolean): number | null {
+  if (value === null) return null;
+  const rate = asNumber(value, path, { exclusiveMin: 0 });
+  if (inclusiveMax ? rate > 1 : rate >= 1) {
+    throw new TaxRulesError(path, inclusiveMax ? "must be <= 1" : "must be < 1");
+  }
+  return rate;
+}
+
+export function parseOptimizerDefaults(value: unknown, path: string): OptimizerDefaults {
+  const obj = asObject(value, path, OPTIMIZER_KEYS);
+  const base = BUILTIN_OPTIMIZER_DEFAULTS;
+  return {
+    paceSteps: parsePaceSteps(pick(obj, "paceSteps", base.paceSteps), join(path, "paceSteps")),
+    maxPasses: asNumber(pick(obj, "maxPasses", base.maxPasses), join(path, "maxPasses"), {
+      min: 1,
+      integer: true,
+    }),
+    maxEvaluationsPerSeed: asNumber(
+      pick(obj, "maxEvaluationsPerSeed", base.maxEvaluationsPerSeed),
+      join(path, "maxEvaluationsPerSeed"),
+      { min: 1, integer: true },
+    ),
+    avoidCehrDefault: asBoolean(
+      pick(obj, "avoidCehrDefault", base.avoidCehrDefault),
+      join(path, "avoidCehrDefault"),
+    ),
+    tmiCeilingDefault: parseNullableRate(
+      pick(obj, "tmiCeilingDefault", base.tmiCeilingDefault),
+      join(path, "tmiCeilingDefault"),
+      false,
+    ),
+    maxYearShareDefault: parseNullableRate(
+      pick(obj, "maxYearShareDefault", base.maxYearShareDefault),
+      join(path, "maxYearShareDefault"),
+      true,
+    ),
+    terminalValuationDefault: asOneOf(
+      pick(obj, "terminalValuationDefault", base.terminalValuationDefault),
+      join(path, "terminalValuationDefault"),
+      TERMINAL_VALUATIONS,
+    ),
+  };
+}
+
 // Top-level parser: every object is strict (unknown keys rejected), every rate in [0, 1].
 export function parseTaxRules(data: unknown): TaxRules {
   const obj: Obj = asObject(data, ROOT, TOP_KEYS);
@@ -311,6 +390,9 @@ export function parseTaxRules(data: unknown): TaxRules {
     hypotheses: parseHypotheses(required(obj, ROOT, "hypotheses"), "hypotheses"),
     ...("runwayDefaults" in obj
       ? { runwayDefaults: parseRunwayDefaults(obj.runwayDefaults, "runwayDefaults") }
+      : {}),
+    ...("optimizerDefaults" in obj
+      ? { optimizerDefaults: parseOptimizerDefaults(obj.optimizerDefaults, "optimizerDefaults") }
       : {}),
   };
 }

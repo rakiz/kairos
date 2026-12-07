@@ -8,6 +8,21 @@ export type Ordering = "fifo" | "lowAcquisitionFirst";
 // waitThenCapped (B2): each qualified tranche waits to its anchor, then the capped greedy applies.
 export type Strategy = "regular" | "waitLiquidateAll" | "waitThenCapped";
 
+// The optimizer's decision vector (optimizer design §4, §6.2); the `plan` argument of buildSchedule.
+// DV-8: the type extends the §6.2 literal shape with "palier" + maxYearShare, per §4.1/H56.
+// Readonly: the search never mutates a candidate.
+export interface PlanVector {
+  // One pace per horizon year: a non-negative euro-room multiplier of the target (p · target), "all"
+  // (sell the held pool of qualified tranches, room ignored), or "palier" (sell floor(maxYearShare · S_y)
+  // backlog shares, H56). A missing year behaves as pace 0.
+  paceByYear: ReadonlyMap<number, number | "all" | "palier">;
+  // One sale date per per-type lot (ISO yyyy-mm-dd), or null when the lot is never sold in the horizon.
+  // The date is used exactly as given (the candidate set of §4.2 applies the session clamp when it builds them).
+  perTypeSaleDate: ReadonlyMap<string, string | null>;
+  // Palier fraction in (0, 1]; required when any year's pace is "palier", ignored otherwise.
+  maxYearShare: number | null;
+}
+
 // The CGP's refresh inputs. The cadence is the plan's structure, read from the rules (RefreshCadence).
 export interface RefreshInput {
   // EUR of vest value of the one annual grant (H32). 0 means no refresh.
@@ -56,7 +71,8 @@ export interface SaleTranche {
   shares: number;
   // Shares sold over the shares held just before this sale.
   fractionOfHeld: number;
-  reason: "cap" | "sellable" | "waiting" | "perTypePolicy" | "refreshWindow";
+  // "optimized" marks a tranche of an optimizer candidate (R-11); Runway strategies never emit it.
+  reason: "cap" | "sellable" | "waiting" | "perTypePolicy" | "refreshWindow" | "optimized";
 }
 
 export interface StrategyCalendar {
