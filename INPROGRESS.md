@@ -8,12 +8,11 @@
 
 ## Current task
 
-Aucune tâche active — la précédente (« Sale-schedule optimizer ») est CLOSE
-(DESIGNS.md entrée 2026-12-07 ; commits 3a2c959 O0, 38fc0ac O1, 855ba41 O2,
-7ea74f7 O3, close-out O4). Prochaine tâche TODO : « Import tab UX redesign »
-(TODO.md Phase 2, ligne 48 — « bazarre monstre », user 2026-11-30/12-01 ;
-une passe design est requise avant toute UI, cf. les décisions U* de la
-tâche close — retrievable du git history, substance archivée DESIGNS).
+Aucune tâche active — la précédente (« Import tab UX redesign ») est CLOSE
+(DESIGNS.md entrée 2026-12-07 ; commits d153cee W1, 77a7243 W2, 8ac9d0e W3,
+e86fb8b W4, close-out W5). Prochaine tâche TODO candidate : « localStorage
+persistence » (TODO.md Phase 2 — le flag DOSSIER_PERSISTED posé par
+l'import l'attend) ou les autres lignes Phase 2/3.
 
 ## Budget
 
@@ -32,8 +31,7 @@ spent: $0 (from the usage ledger; orchestrator-updated)
 
 - (le log de la tâche close vit dans git history — INPROGRESS.md reset
   2026-12-07 ; les décisions durables sont archivées dans DESIGNS.md
-  (entrée 2026-12-07), le texte intégral U1-U5 reste lisible dans
-  l'historique git de ce fichier.)
+  (entrée 2026-12-07).)
 
 ## Blockers
 

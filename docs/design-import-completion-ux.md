@@ -214,6 +214,8 @@ The defaulted vest price (b) and the defaulted vested price (b′) have NO simul
 
 ### 6.1 Summary zone (always visible)
 
+> *SUPERSEDED (2026-12-07, rev 1) : see docs/design-import-ux-redesign.md §3 B — the Z2 gate's « À vérifier » group replaces this summary zone.*
+
 One line PER HYPOTHESIS KIND (field), with its count and a link to its zone. Lines (French):
 - « Disponible à partir du : {n} lots RSU, vest + 365 jours (restriction du plan) » and « Disponible à partir du : {m} lots ESPP, date d'achat (fenêtres non connues) » — one line per lot kind, each linking to the lots zone (§13).
 - « Qualification : {k} attributions non qualifiées par défaut — hypothèse fiscale » (fiscal; links to the qualification zone).
@@ -241,6 +243,8 @@ The counts come from ONE computed object (W6). The CommitGate message reads the 
 8. « Contrôles en écart (n) » — inside the commit zone: failing checks with their acknowledgements (integrity, detail folded).
 
 ### 6.3 RemainingGaps (W5)
+
+> *SUPERSEDED (2026-12-07, rev 1) : see docs/design-import-ux-redesign.md §3 B — the Z2 gate replaces RemainingGaps (merged into the gate).*
 
 - File-side classes (h, j): « À compléter dans le fichier source : {subject}, {field}. » with NO zone link.
 - Year entries (c3): link to the years zone's acknowledgement.
