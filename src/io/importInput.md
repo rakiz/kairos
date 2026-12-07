@@ -20,6 +20,11 @@ French copy and the file-to-input pipeline of the E*TRADE import view (§7.4 ste
   role are not read; a set-aside file is echoed as `dropped` with the reason recognition gave it. The view passes admitted files only, so `dropped` is empty there. The picked slots are also stamped with their admitted file's name
   (`glFileName` … `holdingBenefitTypeFileName`, additive; nothing stamped when a slot is not picked), so the mapper's
   rejected[] entries carry the file the parse read.
+- `withProposals(files, roles, userOverrides, snapshot, horizon, proposals?)` (W4, §3 D, DEV-1): builds `inputFrom`
+  with an empty override record, derives `proposedDuplicateColumns` (unless the caller supplies the already memoised
+  header pass), then builds the mapper input with `{ ...proposals, ...userOverrides }` — the user's pick wins. Returns
+  `{ input, proposals }`. The view memoises the header pass on the admitted files and the horizon date, NOT on
+  overrides: an override change re-runs only the mapper, a file change re-runs the header pass. No proposal is stored.
 - `overrideKey(signature, header)`: the mapper's `columnOverrides` key (etrade.md, M3).
 - `todayIso(now)`: local calendar date, used as the default horizon (UI state; the mapper still receives it).
 - `RESIDUAL_LABEL`: the French labels of the §5.7 residual taxonomy (`derived-residual`, `unreconciled`, `manual-price`); `manual-price` reads « prix de vente après horizon : hypothèse au prix comptable actuel, modifiable ».

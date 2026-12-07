@@ -201,6 +201,8 @@ function field(table: Table, row: Row, name: string): XlsxCell {
   const populated = populatedColumns(table, row, name);
   if (populated.length === 0) return null;
   if (populated.length === 1) return row.cells[populated[0]];
+  // The choice is per record type and reused for ALL its rows: a row not populating the chosen column reads null and
+  // is rejected (fail-closed, visible in rejected[]); resolveDuplicates sets it from the first ambiguous row.
   const chosen = table.choice.get(name)?.get(recordOf(table, row)) ?? null;
   return chosen === null ? null : row.cells[chosen];
 }
@@ -210,6 +212,8 @@ interface Context {
   conflicts: EtradeImportResult["conflicts"];
   checks: EtradeImportResult["checks"];
   overrides: Record<string, string>;
+  // Header-pass collector (§3 D): when present, resolveDuplicates records the leftmost-common-column proposal.
+  proposals?: Record<string, string>;
   // The admitted file of the parse currently running, when it has one: stamped on its rejected[] entries.
   file?: string;
 }
@@ -255,6 +259,29 @@ function resolveDuplicates(table: Table, ctx: Context): void {
       choice.set(record, picked);
       if (picked === null) {
         ctx.conflicts.push({ subject: `${table.sheet}!${name}`, detail: `record "${record}": two columns populated and no column override (M3)` });
+      }
+    }
+    if (ctx.proposals !== undefined) {
+      // §3 D step 2: a column populated in EVERY ambiguous record wins; a single-populated record is outside the rule.
+      let common = new Set<number>();
+      let seenAmbiguous = false;
+      for (const row of table.rows) {
+        const populated = populatedColumns(table, row, name);
+        if (populated.length < 2) continue;
+        if (!seenAmbiguous) common = new Set(populated);
+        else for (const column of [...common]) if (!populated.includes(column)) common.delete(column);
+        seenAmbiguous = true;
+      }
+      if (seenAmbiguous && common.size > 0) {
+        // Letter conversion mirrors recognise.columnLetter; importing recognise here would create a module cycle.
+        const column = Math.min(...common);
+        let letters = "";
+        for (let rest = column + 1; rest > 0; rest = Math.floor((rest - 1) / 26)) {
+          letters = String.fromCharCode(65 + (rest - 1) % 26) + letters;
+        }
+        // holdingStatus/byStatus share this key when sheet and headers match: the last resolveDuplicates run wins,
+        // and overrideFor is fail-closed if that letter is not populated in the other workbook.
+        ctx.proposals[`${signature}::${name}`] = letters;
       }
     }
     table.choice.set(name, choice);
@@ -393,7 +420,7 @@ function parseGlView(workbook: XlsxWorkbook | undefined, ctx: Context, file?: st
     reject(local, "gl", "", 0, "G&L file not provided");
     return empty;
   }
-  const table = openTable(local, "gl", workbook, null, GL_HEADERS);
+  const table = openSheet(local, "gl", workbook);
   if (table === null) return empty;
   const view: GlView = { sales: [], stc: [], summary: null };
   for (const row of table.rows) {
@@ -506,7 +533,7 @@ function eventRow(table: Table, row: Row, ctx: Context): EventSale | null {
 }
 
 function parseEsppSheet(workbook: XlsxWorkbook, ctx: Context, view: BenefitView): void {
-  const table = openTable(ctx, "benefit", workbook, "ESPP", ESPP_HEADERS);
+  const table = openSheet(ctx, "espp", workbook);
   if (table === null) return;
   for (const row of table.rows) {
     const record = recordOf(table, row);
@@ -543,7 +570,7 @@ function grantRow(table: Table, row: Row, ctx: Context): GrantRow | null {
 }
 
 function parseRestrictedSheet(workbook: XlsxWorkbook, ctx: Context, view: BenefitView): void {
-  const table = openTable(ctx, "benefit", workbook, "Restricted Stock", RS_HEADERS);
+  const table = openSheet(ctx, "rs", workbook);
   if (table === null) return;
   for (const row of table.rows) {
     const record = recordOf(table, row);
@@ -598,6 +625,40 @@ export const BLOCKED_HEADERS = ["record type", "grant number", "vest date", "rel
 export const UNVESTED_HEADERS = ["record type", "grant number", "vest date", "unvested qty.", "est. market value", "market value at release"];
 export const BENEFIT_TYPE_HEADERS = ["record type", "grant number", "granted qty."];
 
+// The six table openings (§3 D l.160): ONE list for the parsers and the header-only proposal pass. Each entry carries
+// its view label, sheet name, header set, workbook slots and file-stamping slot, so neither side has a second source
+// of truth for where a table lives or which admitted file read it. The holding pair shares both sheet openings.
+type WorkbookSlot = "gl" | "benefit" | "holdingStatus" | "byStatus" | "holdingBenefitType";
+type FileNameSlot = "glFileName" | "benefitFileName" | "holdingStatusFileName" | "byStatusFileName" | "holdingBenefitTypeFileName";
+interface TableOpening {
+  view: string;
+  sheet: string | null;
+  headers: string[];
+  slots: { workbook: WorkbookSlot; fileName: FileNameSlot }[];
+}
+type OpeningKey = "gl" | "espp" | "rs" | "blocked" | "unvested" | "benefitType";
+const TABLE_OPENINGS: Record<OpeningKey, TableOpening> = {
+  gl: { view: "gl", sheet: null, headers: GL_HEADERS, slots: [{ workbook: "gl", fileName: "glFileName" }] },
+  espp: { view: "benefit", sheet: "ESPP", headers: ESPP_HEADERS, slots: [{ workbook: "benefit", fileName: "benefitFileName" }] },
+  rs: { view: "benefit", sheet: "Restricted Stock", headers: RS_HEADERS, slots: [{ workbook: "benefit", fileName: "benefitFileName" }] },
+  blocked: {
+    view: "holding", sheet: "Blocked", headers: BLOCKED_HEADERS,
+    slots: [{ workbook: "holdingStatus", fileName: "holdingStatusFileName" }, { workbook: "byStatus", fileName: "byStatusFileName" }],
+  },
+  unvested: {
+    view: "holding", sheet: "Unvested", headers: UNVESTED_HEADERS,
+    slots: [{ workbook: "holdingStatus", fileName: "holdingStatusFileName" }, { workbook: "byStatus", fileName: "byStatusFileName" }],
+  },
+  benefitType: { view: "holdingBenefitType", sheet: "Restricted Stock", headers: BENEFIT_TYPE_HEADERS, slots: [{ workbook: "holdingBenefitType", fileName: "holdingBenefitTypeFileName" }] },
+};
+
+// Parser side of the shared list: the caller keeps its own Context (and file stamp); only the table location comes
+// from TABLE_OPENINGS. Function declarations are hoisted, so the earlier parsers can use it.
+function openSheet(ctx: Context, key: OpeningKey, workbook: XlsxWorkbook): Table | null {
+  const opening = TABLE_OPENINGS[key];
+  return openTable(ctx, opening.view, workbook, opening.sheet, opening.headers);
+}
+
 interface BlockedRow {
   grant: string;
   vestDate: string;
@@ -641,7 +702,7 @@ function blockedRow(table: Table, row: Row): BlockedRow | null {
 }
 
 function parseBlockedSheet(workbook: XlsxWorkbook, ctx: Context, view: HoldingView): void {
-  const table = openTable(ctx, "holding", workbook, "Blocked", BLOCKED_HEADERS);
+  const table = openSheet(ctx, "blocked", workbook);
   if (table === null) return;
   for (const row of table.rows) {
     const record = recordOf(table, row);
@@ -679,7 +740,7 @@ function unvestedTrancheRow(table: Table, row: Row, ctx: Context): UnvestedTranc
 }
 
 function parseUnvestedSheet(workbook: XlsxWorkbook, ctx: Context, view: HoldingView): void {
-  const table = openTable(ctx, "holding", workbook, "Unvested", UNVESTED_HEADERS);
+  const table = openSheet(ctx, "unvested", workbook);
   if (table === null) return;
   for (const row of table.rows) {
     const record = recordOf(table, row);
@@ -708,7 +769,7 @@ function parseHoldingView(workbook: XlsxWorkbook | undefined, ctx: Context, file
 function parseBenefitTypeGrants(workbook: XlsxWorkbook | undefined, ctx: Context, file?: string): GrantRow[] {
   if (workbook === undefined) return [];
   const local = file === undefined ? ctx : { ...ctx, file };
-  const table = openTable(local, "holdingBenefitType", workbook, "Restricted Stock", BENEFIT_TYPE_HEADERS);
+  const table = openSheet(local, "benefitType", workbook);
   if (table === null) return [];
   const grants: GrantRow[] = [];
   for (const row of table.rows) {
@@ -1233,4 +1294,23 @@ export function mapEtradeWorkbooks(input: EtradeInput): EtradeImportResult {
     conflicts: ctx.conflicts,
     dropped: input.dropped.map((entry) => ({ ...entry })),
   };
+}
+
+// Header-only pass next to the entry point (§3 D): the proposals the mapper can read when the user has not chosen.
+// It iterates the same TABLE_OPENINGS as the parsers (each holding workbook opened in turn). No lot is parsed and all
+// rejections/conflicts of this pass are discarded. Additive: the mapper still reads only its given overrides.
+export function proposedDuplicateColumns(input: EtradeInput): Record<string, string> {
+  const ctx: Context = { rejected: [], conflicts: [], checks: [], overrides: {}, proposals: {} };
+  for (const opening of Object.values(TABLE_OPENINGS)) {
+    for (const slot of opening.slots) {
+      const workbook = input[slot.workbook];
+      if (workbook === undefined) continue;
+      const file = input[slot.fileName];
+      const local = file === undefined ? ctx : { ...ctx, file };
+      openTable(local, opening.view, workbook, opening.sheet, opening.headers);
+    }
+  }
+  const sorted: Record<string, string> = {};
+  for (const key of Object.keys(ctx.proposals ?? {}).sort()) sorted[key] = ctx.proposals?.[key] ?? "";
+  return sorted;
 }

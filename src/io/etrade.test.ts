@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headerSignature, mapEtradeWorkbooks, type EtradeInput, type EtradeImportResult } from "./etrade";
+import { headerSignature, mapEtradeWorkbooks, proposedDuplicateColumns, type EtradeInput, type EtradeImportResult } from "./etrade";
 import { readXlsx, type XlsxWorkbook } from "./xlsx";
 import {
   benefitEsppSheet,
@@ -690,5 +690,39 @@ describe("mapEtradeWorkbooks: fail-loud G&L views and check-only fields", () => 
     const beyond = { ...within, Quantity: 100.000002 };
     const over = await mapWith({ gl: [glExpandedSheet([...GL_ROWS, beyond])] });
     expect(over.checks).toContainEqual({ name: "tranche G-1001:2023-05-15 within quantity", expected: 100, actual: 100.000002, ok: false });
+  });
+});
+
+describe("proposedDuplicateColumns (§3 D, AC10 / AC15, DEV-1)", () => {
+  // "Unvested Qty." in columns A, B and C; array rows populate them independently (an object row blanks duplicates).
+  const HEADERS = ["Unvested Qty.", "Unvested Qty.", "Unvested Qty.", "Record Type", "Grant Number", "Grant Date", "Vest Date", "Est. Market Value", "Market Value at Release"];
+  const KEY = `${headerSignature("Unvested", HEADERS)}::unvested qty.`;
+  const cols = (a: number | null, b: number | null, c: number | null, grant: string, value: number): LayoutRow =>
+    [a, b, c, "Grant", grant, "15-MAR-2021", "--", value, "--"];
+  const held = (rows: LayoutRow[]) => ({ holdingStatus: [layoutSheet("Unvested", HEADERS, rows)] });
+
+  it("proposes the leftmost column common to every ambiguous record, whatever the user's override", async () => {
+    const rows = [cols(80, 70, null, "G-1001", 3200), cols(90, null, 60, "G-1002", 3600), cols(91, 50, 55, "G-1003", 3640)];
+    const input = await inputWith(held(rows));
+    expect(proposedDuplicateColumns(input)).toEqual({ [KEY]: "A" });
+    expect(proposedDuplicateColumns({ ...input, columnOverrides: { [KEY]: "B" } })).toEqual({ [KEY]: "A" });
+  });
+
+  it("proposes nothing when no column is common to all ambiguous records", async () => {
+    const input = await inputWith(held([cols(80, 70, null, "G-1001", 3200), cols(90, null, 60, "G-1002", 2800), cols(null, 100, 50, "G-1003", 2400)]));
+    expect(proposedDuplicateColumns(input)).toEqual({});
+  });
+
+  it("proposes nothing for a single populated column, and nothing on the unmapped default layout (AC15)", async () => {
+    const single = await inputWith(held([cols(80, null, null, "G-1001", 3200)]));
+    expect(proposedDuplicateColumns(single)).toEqual({});
+    expect(proposedDuplicateColumns(await inputWith({}))).toEqual({});
+  });
+
+  it("keeps the existing M3 conflict and the null field when no proposal can be made", async () => {
+    const input = await inputWith(held([cols(80, 70, null, "G-1001", 3200), cols(90, null, 60, "G-1002", 2800), cols(null, 100, 50, "G-1003", 2400)]));
+    const result = mapEtradeWorkbooks(input);
+    expect(result.conflicts).toContainEqual({ subject: "Unvested!unvested qty.", detail: 'record "grant": two columns populated and no column override (M3)' });
+    expect(result.rejected).toContainEqual(expect.objectContaining({ view: "holding", sheet: "Unvested", rowNumber: 2, reason: expect.stringContaining("unvested quantity") }));
   });
 });

@@ -32,6 +32,11 @@ is fabricated: one grant of three tranches, a holding of 80 unvested shares, one
   value still wins over it.
 - Duplicate headers (M3): populated twice with no override → manual-required and a conflict; the override
   names the second column → read, no conflict.
+- `proposedDuplicateColumns` (§3 D, AC10/AC15, DEV-1): from a fabricated Unvested sheet with `Unvested Qty.` in
+  columns A, B and C, the leftmost column common to every ambiguous record is proposed (a single-populated record
+  does not change it); the derivation ignores an explicit user override; ambiguous rows with no common column and
+  the unmapped default layout yield no proposal, and without one the existing M3 conflict plus the rejected grant
+  row stand.
 - Snapshot (§5.4): the alternative chosen by its identity (the primary reported per grant); an identity that
   matches neither view rejects both, naming the expected identities.
 - `dropped` echoed unchanged (W14).

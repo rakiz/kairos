@@ -2,7 +2,7 @@
 // Pure: no DOM, no file access.
 
 import { recogniseFile, type DroppedReason, type FileRecognition, type ViewSlot } from "./recognise";
-import type { EtradeInput, FieldStatus } from "./etrade";
+import { proposedDuplicateColumns, type EtradeInput, type FieldStatus } from "./etrade";
 import type { XlsxWorkbook } from "./xlsx";
 
 export const PRIVACY_NOTICE = "Les fichiers restent dans votre navigateur. La conversion FX des prix affichés envoie seulement la paire de devises et les dates (ni montant ni identité) à frankfurter.dev.";
@@ -259,6 +259,25 @@ export function inputFrom(
     snapshot,
     horizonDate,
     columnOverrides,
+  };
+}
+
+// DEV-1 (design §3 D): the user's explicit pick wins; otherwise the mapper reads the proposed column. The
+// proposals are derived from the files, never persisted. `proposals` lets the view pass its memoised header pass
+// (keyed on files + horizon) so an override change does not re-run it.
+export function withProposals(
+  files: IngestedFile[],
+  roles: Roles,
+  userOverrides: Record<string, string>,
+  snapshot: string,
+  horizonDate: string,
+  proposals?: Record<string, string>,
+): { input: EtradeInput; proposals: Record<string, string> } {
+  const base = inputFrom(files, roles, {}, snapshot, horizonDate);
+  const found = proposals ?? proposedDuplicateColumns(base);
+  return {
+    input: inputFrom(files, roles, { ...found, ...userOverrides }, snapshot, horizonDate),
+    proposals: found,
   };
 }
 

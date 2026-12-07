@@ -68,6 +68,20 @@ describe("HeaderMapping ambiguous headers (M3)", () => {
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
     expect(onOverride).toHaveBeenCalledWith("Blocked|record type|vest date|vest date::vest date", "C");
   });
+
+  it("shows the proposed column as a visible mark until the user picks one (§3 D)", () => {
+    const key = "Blocked|record type|vest date|vest date::vest date";
+    const onOverride = vi.fn();
+    const view = (overrides: Record<string, string>) => (
+      <HeaderMapping sheet={sheet} overrides={overrides} proposals={{ [key]: "C" }} onOverride={onOverride} />
+    );
+    const { rerender } = render(view({}));
+    expect(screen.getByRole("combobox")).toHaveValue("C");
+    expect(screen.getByText("Colonne C (proposée) — à vérifier")).toBeInTheDocument();
+    rerender(view({ [key]: "B" }));
+    expect(screen.getByRole("combobox")).toHaveValue("B");
+    expect(screen.queryByText(/proposée/)).not.toBeInTheDocument();
+  });
 });
 
 describe("SnapshotSelector (§5.4)", () => {

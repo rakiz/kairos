@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { admitFiles, entryStatus, fieldAccepts, inputFrom, overrideKey, rolesOf, todayIso, type FieldEntry, type IngestedFile } from "./importInput";
+import { admitFiles, entryStatus, fieldAccepts, inputFrom, overrideKey, rolesOf, todayIso, withProposals, type FieldEntry, type IngestedFile } from "./importInput";
+import { headerSignature, holdingIdentities, mapEtradeWorkbooks } from "./etrade";
 import { readXlsx } from "./xlsx";
-import { benefitEsppSheet, benefitRestrictedSheet, benefitTypeSheet, buildXlsx, glExpandedSheet, holdingBlockedSheet, holdingUnvestedSheet, layoutSheet } from "./__fixtures__/xlsxWriter";
+import { benefitEsppSheet, benefitRestrictedSheet, benefitTypeSheet, buildXlsx, glExpandedSheet, holdingBlockedSheet, holdingUnvestedSheet, layoutSheet, type LayoutRow } from "./__fixtures__/xlsxWriter";
 
 // Every value below is fabricated.
 async function fileOf(id: number, name: string, sheets: Parameters<typeof buildXlsx>[0]["sheets"]): Promise<IngestedFile> {
@@ -126,5 +127,53 @@ describe("overrideKey and todayIso", () => {
 
   it("gives the local calendar date as an ISO string", () => {
     expect(todayIso(new Date(2026, 10, 9, 12))).toBe("2026-11-09");
+  });
+});
+
+describe("withProposals: end-to-end duplicate mapping (AC10, DEV-1)", () => {
+  // "Unvested Qty." in columns A (80), B (70) and C; A is common to every ambiguous record, hence the proposal.
+  const HEADERS = ["Unvested Qty.", "Unvested Qty.", "Unvested Qty.", "Record Type", "Grant Number", "Grant Date", "Vest Date", "Est. Market Value", "Market Value at Release"];
+  const KEY = `${headerSignature("Unvested", HEADERS)}::unvested qty.`;
+  const row = (a: number | null, b: number | null, c: number | null): LayoutRow => [a, b, c, "Grant", "G-1001", "15-MAR-2021", "--", 3200, "--"];
+  const filesOf = async (rows: LayoutRow[]): Promise<IngestedFile[]> => [
+    await fileOf(1, "gl.xlsx", [glExpandedSheet([])]),
+    await fileOf(2, "bh.xlsx", [benefitEsppSheet([]), benefitRestrictedSheet([])]),
+    await fileOf(3, "holding.xlsx", [layoutSheet("Unvested", HEADERS, rows)]),
+  ];
+  const ROLES = { 1: "gl" as const, 2: "benefit" as const, 3: "holdingStatus" as const };
+
+  it("reads the proposed leftmost column with no conflict, and the user's pick when one exists", async () => {
+    const files = await filesOf([row(80, 70, null)]);
+    const mapped = withProposals(files, ROLES, {}, "G-1001|80", "2024-01-01");
+    expect(mapped.proposals[KEY]).toBe("A");
+    expect(holdingIdentities(mapped.input)).toEqual(["G-1001|80"]);
+    const result = mapEtradeWorkbooks(mapped.input);
+    expect(result.conflicts.filter((conflict) => conflict.subject === "Unvested!unvested qty.")).toEqual([]);
+    expect(result.rejected.filter((rejection) => rejection.view === "holding" && rejection.sheet === "Unvested")).toEqual([]);
+
+    const picked = withProposals(files, ROLES, { [KEY]: "B" }, "G-1001|70", "2024-01-01");
+    expect(holdingIdentities(picked.input)).toEqual(["G-1001|70"]);
+  });
+
+  it("keeps the existing conflict and the null field when the columns share no common column", async () => {
+    const files = await filesOf([row(80, 70, null), row(90, null, 60), row(null, 100, 50)]);
+    const mapped = withProposals(files, ROLES, {}, "G-1001|80", "2024-01-01");
+    expect(mapped.proposals).toEqual({});
+    expect(holdingIdentities(mapped.input)).toEqual([""]);
+    const result = mapEtradeWorkbooks(mapped.input);
+    expect(result.conflicts).toContainEqual({ subject: "Unvested!unvested qty.", detail: 'record "grant": two columns populated and no column override (M3)' });
+    expect(result.rejected).toContainEqual(expect.objectContaining({ view: "holding", sheet: "Unvested", reason: expect.stringContaining("unvested quantity") }));
+  });
+
+  it("reuses the memoised header pass and lets an override change win without re-deriving it", async () => {
+    const files = await filesOf([row(80, 70, null)]);
+    const { proposals } = withProposals(files, ROLES, {}, "G-1001|80", "2024-01-01");
+    const memo = { [KEY]: "B" }; // supplied by the view's useMemo on files + horizon
+    const reused = withProposals(files, ROLES, {}, "G-1001|70", "2024-01-01", memo);
+    expect(reused.proposals).toBe(memo);
+    expect(holdingIdentities(reused.input)).toEqual(["G-1001|70"]);
+    const won = withProposals(files, ROLES, { [KEY]: "A" }, "G-1001|80", "2024-01-01", memo);
+    expect(holdingIdentities(won.input)).toEqual(["G-1001|80"]);
+    expect(proposals[KEY]).toBe("A");
   });
 });

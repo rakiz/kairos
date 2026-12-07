@@ -53,6 +53,15 @@ Read and decided by the mapper:
   through `columnOverrides`. The key is `headerSignature(sheet, headers)` + `::` + the normalised header
   name (exported); the value is the column letter (`I`). An override naming none of the populated
   duplicates, or no override, leaves the field null (`manual-required` where tracked) and adds a conflict.
+- `proposedDuplicateColumns(input)` (W4, §3 D, DEV-1): additive pure export next to the entry point. A header-only
+  pass over the six `TABLE_OPENINGS` shared with the parsers (the holding pair for both workbooks), with empty
+  overrides and a `Context.proposals` collector filled by `resolveDuplicates`; no lot is parsed and no conflict is
+  emitted from it.
+  Per duplicated header it maps `signature::name` to the LEFTMOST column populated in every ambiguous record, only
+  when at least one record type has two populated columns and their populated sets intersect; otherwise nothing.
+  A record with a single populated column is outside the rule. The proposal is never persisted and never changes the
+  mapper's own reading: it is only an override the caller passes in (`withProposals`, USER WINS), shown as
+  « à vérifier ». The letter conversion is local because importing `recognise` here would create a module cycle.
 - Snapshot (§5.4): the identity of a holding view is its sorted `grant|unvested` list joined by `;`.
   `input.snapshot` must equal one identity; otherwise both views are rejected with a `snapshot` conflict
   naming the expected identities. The other view is reported per grant as `(chosen)` vs `(other)`.

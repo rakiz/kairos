@@ -147,7 +147,7 @@ Proposal rule, per duplicated header of a sheet (key `signature::name`):
 3. Otherwise there is NO proposal for that header. The existing conflict behaviour stays (`etrade.ts:245-247`): the field is null and a conflict is reported.
 4. Records with a single populated column need no override (`etrade.ts:195-196`) and are unaffected.
 
-The mapper reads it: `inputFrom` receives `effective = { ...proposals, ...userOverrides }` (user wins). `overrideFor` (`etrade.ts:225-231`) then returns the proposed column, which is populated for every ambiguous record by construction (step 2), so no conflict arises for that header.
+The mapper reads it: `inputFrom` receives `effective = { ...proposals, ...userOverrides }` (user wins). `overrideFor` (`etrade.ts:225-231`) then returns the proposed column, which is populated for every ambiguous record by construction (step 2), so no conflict arises for that header. The snapshot identities (`holdingIdentities`) now derive with the proposals applied, so they mirror what the mapper reads — intended (review r1).
 
 Cases (testable):
 - Proposal exists, user made no choice: the value is read from the proposed column (step 2); no M3 conflict; header mapping shows « Colonne {L} (proposée) — à vérifier ».

@@ -1,9 +1,9 @@
-// RULE-DEVIATION: R4 - the EtradeImportView function is ~87 lines (lines 43-129): the pipeline state and its wiring stay in
+// RULE-DEVIATION: R4 - the EtradeImportView function is ~87 lines (lines 76-162): the pipeline state and its wiring stay in
 // one place; every rendered block is a sub-component of this folder.
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { mapEtradeWorkbooks, holdingIdentities, type EtradeImportResult } from "../../io/etrade";
 import {
-  admitFiles, admittedFiles, inputFrom, PRIVACY_NOTICE, recognitionsOf, rolesOf, todayIso,
+  admitFiles, admittedFiles, PRIVACY_NOTICE, recognitionsOf, rolesOf, todayIso, withProposals,
   type Field, type FieldEntry, type IngestedFile, type Roles,
 } from "../../io/importInput";
 import { isIsoDate } from "../../util/guards";
@@ -81,15 +81,15 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const nextId = useRef(1);
-
   const admitted = useMemo(() => admittedFiles(entries), [entries]);
-  const bothAdmitted = entries.some((entry) => entry.field === "gl" && entry.reject === null)
-    && entries.some((entry) => entry.field === "benefit" && entry.reject === null);
+  const bothAdmitted = entries.some((entry) => entry.field === "gl" && entry.reject === null) && entries.some((entry) => entry.field === "benefit" && entry.reject === null);
   const roles = rolesOf(entries);
   const recognitions = useMemo(() => recognitionsOf(admitted), [admitted]);
-  const identities = holdingIdentities(inputFrom(admitted, roles, overrides, "", horizonDate));
+  // DEV-1: the header pass is memoised on files + horizon, never on overrides (§3 D).
+  const { proposals } = useMemo(() => withProposals(admitted, roles, {}, "", horizonDate), [admitted, horizonDate]);
+  const identities = holdingIdentities(withProposals(admitted, roles, overrides, "", horizonDate, proposals).input);
   const snapshot = identities.includes(chosenSnapshot) ? chosenSnapshot : (identities[0] ?? "");
-  const input = inputFrom(admitted, roles, overrides, snapshot, horizonDate);
+  const { input } = withProposals(admitted, roles, overrides, snapshot, horizonDate, proposals);
   const ready = input.gl !== undefined && input.benefit !== undefined && isIsoDate(horizonDate);
   const result = ready ? mapEtradeWorkbooks(input) : null;
 
@@ -147,7 +147,7 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
       {!ready && <p className="mt-4 font-serif text-note italic text-ink-muted">Ajoutez au moins le G&L étendu et l'historique des avantages pour produire le rapport.</p>}
       {result !== null && (
         <>
-          <ImportReport files={admitted} recognitions={recognitions} roles={roles} overrides={overrides} onOverride={setOverride} />
+          <ImportReport files={admitted} recognitions={recognitions} roles={roles} overrides={overrides} proposals={proposals} onOverride={setOverride} />
           <SnapshotSelector identities={identities} chosen={snapshot} conflicts={result.conflicts} onChoose={setChosenSnapshot} />
           <div className="mt-8">
             <ReadFieldsZone result={result} fx={fx} />

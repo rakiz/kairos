@@ -4,8 +4,10 @@ Composition of the E*TRADE import view (§7.4 steps 1-6). Holds the pipeline sta
 (one list of `FieldEntry`, each tagged with its field: G&L étendu, Historique des avantages, Instantané de détention),
 the column overrides (keyed by header signature, reused across files of the same format), the chosen snapshot and the
 horizon date (UI state, default today at runtime). Each drop goes through `admitFiles` (the per-field gate). Each render
-derives the roles (`rolesOf`), the snapshot identities (`holdingIdentities`) and the mapper input (`inputFrom` over the
+derives the roles (`rolesOf`), the snapshot identities (`holdingIdentities`) and the mapper input (`withProposals` over the
 admitted files only), then runs the pure mapper when a G&L and a benefit file are admitted and the horizon is a valid date.
+W4 (§3 D, DEV-1): `useMemo` on `admitted` + `horizonDate` (never on `overrides`) runs the header pass once; identity and
+mapper inputs reuse those proposals, so a manual column pick re-runs only the mapper. The proposals reach `ImportReport`.
 
 Layout: kicker, one framing sentence with the « cas type » action (`CasTypeButton`, shown when the `demo` prop is given),
 the demo status and the privacy notice (once), then three `ImportField` blocks (G&L required, benefit required, snapshot

@@ -8,6 +8,7 @@ interface ImportReportProps {
   recognitions: Map<number, FileRecognition>;
   roles: Roles;
   overrides: Record<string, string>;
+  proposals?: Record<string, string>;
   onOverride: (key: string, column: string) => void;
 }
 
@@ -15,7 +16,7 @@ const SECTION = "mt-8 border-t border-ink pt-4";
 const KICKER = "font-sans text-label font-semibold tracking-[0.14em] text-ink-muted uppercase";
 
 // Per-view read-only report (§7.4 step 2): sheets, row counts, record types, header mapping.
-export default function ImportReport({ files, recognitions, roles, overrides, onOverride }: ImportReportProps) {
+export default function ImportReport({ files, recognitions, roles, overrides, proposals, onOverride }: ImportReportProps) {
   const assigned = files.filter((file) => file.workbook !== undefined && roles[file.id] !== null && roles[file.id] !== undefined);
   return (
     <div>
@@ -32,7 +33,7 @@ export default function ImportReport({ files, recognitions, roles, overrides, on
                   <span className="italic">{sheet.sheet}</span>, <span className="tabular">{sheet.rowCount}</span> lignes
                   {sheet.recordTypes.length > 0 && <>, types : {sheet.recordTypes.join(", ")}</>}
                   {sheet.headerRow === null && <>, en-tête absent</>}
-                  <HeaderMapping sheet={sheet} overrides={overrides} onOverride={onOverride} />
+                  <HeaderMapping sheet={sheet} overrides={overrides} proposals={proposals} onOverride={onOverride} />
                 </li>
               ))}
             </ul>
