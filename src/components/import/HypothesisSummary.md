@@ -1,10 +1,9 @@
 # HypothesisSummary.tsx
 
-The summary zone of the completion, always visible (design-import-completion-ux §6.1, U7). One line per hypothesis kind
-with its count, fiscal lines named ("hypothèse fiscale"), one sellable line per lot kind (RSU: vest + 365 jours; ESPP: date d'achat, the windows-unknown caveat), then the blocking,
-failing-check and dropped-line counts. Each line links to its zone by anchor; the zones are closed `<details>` and the
-browser opens a closed disclosure on fragment navigation.
+The À vérifier group of Z2 (rev 2.1 §3 B): the advisory inventory of the import's defaults, never a readiness input.
+`summaryLines` builds one line per hypothesis kind from the one `ImportSummary` and the assembled hypotheses, with
+the rev-5 §6.1 wording prefixed « À vérifier : »; the sellable line is split per lot kind. Each line links to the
+first input of its field and leaves the commit button untouched.
 
-`failingCount` is the UNACKNOWLEDGED failing checks (the gate's number, CommitGate). The dropped-line count is `droppedLinesOf` (ChecksReport), the same count the rejects zone badge shows. Every count comes from ONE `ImportSummary` (W6, §6.4): `hypothesisByField[field][kind]` for the per-kind lines, `availableFromByLotKind` for the two sellable lines (RSU and ESPP, each omitted at 0), the
-blocking and failing counts from the same gate state the commit uses. `summaryLines` is the pure line builder; a line
-whose count is 0 is omitted.
+The caveat under the list states that answers entered here are not kept on re-import and that an existing lot is
+not replaced. `Aucune valeur à vérifier.` is the group's empty state.

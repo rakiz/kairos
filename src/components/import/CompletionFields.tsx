@@ -12,12 +12,14 @@ interface NumberEntryProps {
   // Undefined = the entry is cleared; text that is not a number is kept on screen with its error, never coerced.
   onChange: (value: number | undefined) => void;
   unit?: string;
+  // Zone links target this id once the field lives in a collapsed disclosure.
+  id?: string;
 }
 
 // Decimal comma and point accepted (UX §8); the error is shown under the field, the value is never coerced.
 // Validation is on BLUR (UX_PRINCIPLES.md:60): no error mid-typing on first entry, it appears when the field loses
 // focus with an invalid value and clears on the next correction (the flag resets on each keystroke).
-export function NumberEntry({ label, value, onChange, unit }: NumberEntryProps) {
+export function NumberEntry({ label, value, onChange, unit, id }: NumberEntryProps) {
   const [text, setText] = useStateText(value);
   const [blurred, setBlurred] = useState(false);
   const invalid = blurred && text.trim() !== "" && parseDecimal(text) === null;
@@ -25,6 +27,7 @@ export function NumberEntry({ label, value, onChange, unit }: NumberEntryProps) 
     <label className="block">
       <span className={LABEL}>{label}{unit !== undefined && ` (${unit})`}</span>
       <input
+        id={id}
         type="text"
         inputMode="decimal"
         className={INPUT}
@@ -52,10 +55,10 @@ export function TextEntry({ label, value, onChange }: { label: string; value: st
 }
 
 // An explicit acknowledgement: a checkbox with its sentence, never a pre-ticked default.
-export function Acknowledge({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function Acknowledge({ label, checked, onChange, id }: { label: string; checked: boolean; onChange: (checked: boolean) => void; id?: string }) {
   return (
     <label className="flex items-baseline gap-3 font-serif text-note text-ink">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <input id={id} type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span>{label}</span>
     </label>
   );
