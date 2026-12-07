@@ -9,7 +9,7 @@ import { marginalRate } from "../engine/household";
 import { buildSchedule, saleDateIn } from "../runway/schedule";
 import { sessionYear } from "../runway/params";
 import type { EngineLot, PlanVector, RunwayParams } from "../runway/types";
-import type { RulesResolver } from "../types/api";
+import type { RulesResolver, YearPlanResult } from "../types/api";
 import { evaluateCandidate, firstDayAfter } from "./objective";
 import type { Candidate, CandidateEvaluation, TerminalValuation } from "./types";
 
@@ -185,6 +185,69 @@ export function filterViolation(
 export function violationLabel(violation: FilterViolation): string {
   if (violation.rule === "palier") return `hors palier : année ${violation.year}`;
   return `hors garde-fous : ${violation.rule}, première année ${violation.year}`;
+}
+
+// UI-facing reads of the SAME filter facts (§3.4, §3.3). They never change a verdict: palierViolation
+// above stays the single source of feasibility; these only expose per-year details and the row TMI.
+
+// The years where the rolling cap is reached (or exceeded) by pre-existing shares, F-3 vest-year sales excluded.
+export function palierBindingYearsOf(
+  tranches: readonly { lotId: string; year: number; shares: number }[],
+  lots: readonly EngineLot[],
+  maxYearShare: number | null,
+  start: number,
+  E: number,
+): number[] {
+  if (maxYearShare === null) return [];
+  const byId = new Map(lots.map((entry) => [entry.lot.id, entry.lot]));
+  const years: number[] = [];
+  for (let year = start; year <= E; year += 1) {
+    let base = 0;
+    let numerator = 0;
+    for (const entry of lots) {
+      const lot = entry.lot;
+      if (acquisitionYear(lot) >= year || lot.availableFromDate > YEAR_END(year)) continue;
+      const before = tranches.reduce((sum, t) => sum + (t.lotId === lot.id && t.year < year ? t.shares : 0), 0);
+      base += lot.shares - lot.soldShares - before;
+    }
+    for (const tranche of tranches) {
+      if (tranche.year === year && byId.has(tranche.lotId) && acquisitionYear(byId.get(tranche.lotId)!) < year) {
+        numerator += tranche.shares;
+      }
+    }
+    if (numerator > 0 && base > 0 && numerator >= maxYearShare * base - 1e-6) years.push(year);
+  }
+  return years;
+}
+
+// Fresh shares sold in their own acquisition year (F-3): outside the cap and named on the screen.
+export function freshSharesSoldByYearOf(
+  tranches: readonly { lotId: string; year: number; shares: number }[],
+  lots: readonly EngineLot[],
+  start: number,
+  E: number,
+): { year: number; shares: number }[] {
+  const byId = new Map(lots.map((entry) => [entry.lot.id, entry.lot]));
+  const byYear = new Map<number, number>();
+  for (const tranche of tranches) {
+    if (tranche.year < start || tranche.year > E) continue;
+    const lot = byId.get(tranche.lotId);
+    if (lot !== undefined && acquisitionYear(lot) >= tranche.year) {
+      byYear.set(tranche.year, (byYear.get(tranche.year) ?? 0) + tranche.shares);
+    }
+  }
+  return [...byYear].sort((a, b) => a[0] - b[0]).map(([year, shares]) => ({ year, shares }));
+}
+
+// Maximal row TMI over [start, E]: the same derivation as guardrailViolation (§3.3), no new tax math.
+export function maxTmiOf(rows: readonly YearPlanResult[], config: FilterConfig): number | null {
+  let max: number | null = null;
+  for (const row of rows) {
+    if (row.year < config.start || row.year > config.E) continue;
+    const tmi = marginalRate(row.result.householdTaxableBase / config.ctx.householdParts, config.rules.incomeTax.scalePerPart);
+    if (max === null || tmi > max) max = tmi;
+  }
+  return max;
 }
 
 export type Feasibility = (candidate: Candidate, evaluation: CandidateEvaluation) => boolean;

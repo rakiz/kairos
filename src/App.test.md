@@ -1,8 +1,8 @@
 # App.test.tsx
 
-Tests for `App` under jsdom (12 cases, enumerated below).
-1. For each of the five tabs (Import, Diagnostic, Runway, Comparateur, Scénarios; `it.each`): after selecting it, that tab carries `aria-current="page"` and the non-advice disclaimer is rendered as a `note` landmark.
-2. Nav order: the tab buttons inside the `Modules` navigation read exactly Import, Diagnostic, Runway, Comparateur, Scénarios, in DOM order.
+Tests for `App` under jsdom (13 cases: six via `it.each`, seven named cases, enumerated below).
+1. For each of the six tabs (Import, Diagnostic, Runway, Optimisation, Comparateur, Scénarios; `it.each`): after selecting it, that tab carries `aria-current="page"` and the non-advice disclaimer is rendered as a `note` landmark.
+2. Nav order: the tab buttons inside the `Modules` navigation read exactly Import, Diagnostic, Runway, Optimisation, Comparateur, Scénarios, in DOM order; the new tab is after Runway (Q-E).
 3. Default state mounts the import view (Import is the default tab) and shows the privacy notice.
 4. The "Aucun lot saisi" sentence and the "Charger le cas type" action are checked after selecting the Diagnostic tab.
 5. Clicking the Runway tab mounts the Runway module (heading « Calendrier de cession », empty-dossier sentence « Aucun lot »; the empty dossier takes the early return, so this case does not show the no-selection prompt, which is covered by `Runway.test.tsx`; the placeholder is no longer used for Runway) and sets `aria-current="page"` on that tab. The placeholder sentence is checked on Comparateur instead.

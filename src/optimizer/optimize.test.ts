@@ -8,12 +8,14 @@ import { CENTIME, RULES, input } from "../engine/fixtures";
 import { runwayDefaultsOf, rulesForYear } from "../config/resolveRules";
 import { RULESETS } from "../config/rulesets";
 import { validateSimulationInput } from "../engine/validate";
+import { marginalRate } from "../engine/household";
+import { refreshLots } from "../runway/refresh";
 import { dossierRsu, rwCtx, rwParams } from "../runway/__fixtures__/rwFixtures";
 import { buildSchedule, saleDateIn } from "../runway/schedule";
 import { engineSales } from "../runway/project";
 import { optimize, type OptimizeInput, type ProfileResult } from "./optimize";
 import { evaluateCandidate, netOf, wMetric } from "./objective";
-import { filterViolation, type FilterConfig } from "./search";
+import { filterViolation, freshSharesSoldByYearOf, palierBindingYearsOf, type FilterConfig } from "./search";
 import type { Candidate, TerminalValuation } from "./types";
 
 const CADENCE = runwayDefaultsOf(RULES).refreshCadence;
@@ -348,5 +350,71 @@ describe("Failure classes (§9.1, OPT-9 reformulated for optimize)", () => {
       expect(profile.reportedBest).toBeNull();
       expect(profile.candidates.length).toBeGreaterThan(0);
     }
+  });
+});
+
+// Wave 11.3 review: the UI reads carried facts, so the run must surface them and the refresh report (§3.1, §3.4).
+describe("carried UI facts and the refresh report (wave 11.3)", () => {
+  const refreshParams = (annualGrantValueEur: number, horizonYears = 10) => rwParams({
+    horizonYears,
+    refresh: { annualGrantValueEur, referencePricePerShare: 200 },
+  });
+
+  it("spanEnd equals the engine plan's last row, including a refresh-extended grossResidual span", () => {
+    const params = refreshParams(40_000);
+    const net = run({ params });
+    expect(net.status).toBe("ok");
+    for (const profile of net.profiles) {
+      for (const ranked of profile.candidates) {
+        expect(ranked.spanEnd).toBe(ranked.rows[ranked.rows.length - 1].year);
+      }
+    }
+    const gross = run({ params, terminalValuation: "grossResidual" });
+    expect(gross.status).toBe("ok");
+    expect(refreshLots(CADENCE, params, rwCtx()).lots.length).toBeGreaterThan(0);
+    const best = gross.profiles[0].reportedBest;
+    expect(best).not.toBeNull();
+    expect(best!.spanEnd).toBe(best!.rows[best!.rows.length - 1].year);
+    expect(best!.spanEnd).toBeGreaterThan(2027); // 2027 would be the dossier-only span.
+  });
+
+  it("palierBindingYears and freshSharesSoldByYear match the filter's own verdict on the composed lots", () => {
+    const params = refreshParams(40_000);
+    const result = run({ params });
+    expect(result.status).toBe("ok");
+    const all = [RW1, ...refreshLots(CADENCE, params, rwCtx()).lots];
+    for (const profile of result.profiles) {
+      for (const ranked of profile.candidates) {
+        expect(ranked.palierBindingYears).toEqual(
+          palierBindingYearsOf(ranked.candidate.tranches, all, result.settings.maxYearShare, result.start, result.E),
+        );
+        expect(ranked.freshSharesSoldByYear).toEqual(
+          freshSharesSoldByYearOf(ranked.candidate.tranches, all, result.start, result.E),
+        );
+      }
+    }
+  });
+
+  it("tmiMax is the hand-derived maximum of marginalRate over rows [start, E]", () => {
+    const result = run();
+    expect(result.status).toBe("ok");
+    const parts = rwCtx().householdParts;
+    for (const profile of result.profiles) {
+      for (const ranked of profile.candidates) {
+        const rates = ranked.rows
+          .filter((row) => row.year >= result.start && row.year <= result.E)
+          .map((row) => marginalRate(row.result.householdTaxableBase / parts, RULES.incomeTax.scalePerPart));
+        expect(ranked.tmiMax).not.toBeNull();
+        expect(ranked.tmiMax!).toBeCloseTo(Math.max(...rates), CENTIME);
+      }
+    }
+  });
+
+  it("the refresh report surfaces rounded-to-zero grants and unmodelled years on a long horizon", () => {
+    const result = run({ params: refreshParams(100, 12) });
+    expect(result.status).toBe("ok");
+    expect(result.refresh.modelledGrants).toEqual([2027, 2028, 2029, 2030, 2031, 2032]);
+    expect(result.refresh.grantsRoundedToZero).toEqual(result.refresh.modelledGrants);
+    expect(result.refresh.unmodelledGrantsFrom).toBe(2033);
   });
 });

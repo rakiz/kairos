@@ -5,7 +5,7 @@ import { PRIVACY_NOTICE } from "./io/importInput";
 import { formatAmount } from "./util/format";
 
 describe("App", () => {
-  it.each(["Import", "Diagnostic", "Runway", "Comparateur", "Scénarios"])(
+  it.each(["Import", "Diagnostic", "Runway", "Optimisation", "Comparateur", "Scénarios"])(
     "renders the permanent non-advice disclaimer and selects the %s tab on click",
     (tab) => {
       render(<App />);
@@ -15,13 +15,13 @@ describe("App", () => {
     },
   );
 
-  it("lists the modules in the order Import, Diagnostic, Runway, Comparateur, Scénarios", () => {
+  it("lists the modules in the order Import, Diagnostic, Runway, Optimisation, Comparateur, Scénarios", () => {
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "Modules" });
     const labels = within(nav)
       .getAllByRole("button")
       .map((button) => button.textContent);
-    expect(labels).toEqual(["Import", "Diagnostic", "Runway", "Comparateur", "Scénarios"]);
+    expect(labels).toEqual(["Import", "Diagnostic", "Runway", "Optimisation", "Comparateur", "Scénarios"]);
   });
 
   it("mounts the import view by default, since Import is the first tab", () => {

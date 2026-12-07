@@ -21,7 +21,10 @@ import {
   descendFrom,
   filterViolation,
   gridSteps,
+  freshSharesSoldByYearOf,
   isQualifiedRsuLot,
+  maxTmiOf,
+  palierBindingYearsOf,
   perTypeLotsOf,
   violationLabel,
   type FilterConfig,
@@ -88,6 +91,19 @@ export interface RankedCandidate {
   deconcentration: number;
   unsellableShares: number;
   rows: readonly YearPlanResult[];
+  // UI-facing reads of the run's data (no derivation left in the screen): the engine span end, the
+  // per-year cap facts and the maximal row TMI over [start, E] (§3.1, §3.4, §3.3).
+  spanEnd: number;
+  palierBindingYears: readonly number[];
+  freshSharesSoldByYear: readonly { year: number; shares: number }[];
+  tmiMax: number | null;
+}
+
+// The refresh facts the Runway shows as F5 (RW-7, RW-31), carried from the once-per-run refreshLots call.
+export interface RefreshReport {
+  modelledGrants: readonly number[];
+  grantsRoundedToZero: readonly number[];
+  unmodelledGrantsFrom: number | null;
 }
 
 export interface ProfileFinalResult {
@@ -129,9 +145,11 @@ export interface OptimizeResult {
   runwayErrors: Partial<Record<Strategy, string>>;
   profiles: ProfileResult[];
   evaluationsTotal: number;
+  refresh: RefreshReport;
 }
 
 const EMPTY_R21: R21Boundary = { v: 0, threshold: null, palierInert: false };
+const EMPTY_REFRESH: RefreshReport = { modelledGrants: [], grantsRoundedToZero: [], unmodelledGrantsFrom: null };
 
 function resolveSettings(input: OptimizeInput, defaults: OptimizerDefaults): ResolvedSettings {
   const settings: ResolvedSettings = {
@@ -195,6 +213,13 @@ function r21Boundary(lots: readonly EngineLot[], params: OptimizeInput["params"]
 
 const yearOfSale = (iso: string): number => Number(iso.slice(0, 4));
 
+// The engine's span end (§3.1): one year after the last acquisition, plan sale or scoring liquidation.
+// The composed lots include the refresh tranches, so a refresh event can extend the span past E+2.
+function spanEndOf(candidate: Candidate, scoringSales: readonly { saleDate: string }[], lots: readonly EngineLot[], start: number): number {
+  const years = [start, ...lots.map((entry) => acquisitionYear(entry.lot)), ...candidate.tranches.map((tranche) => tranche.year), ...scoringSales.map((sale) => yearOfSale(sale.saleDate))];
+  return years.reduce((last, year) => Math.max(last, year), start) + 1;
+}
+
 // P1 comparability (§3.1, H53): the household's other income alone gives CEHR 0 on every row of
 // [start, E+2]. Observable only on rows the s0 baseline computes that carry no event: a row is
 // unusable when a sale or an acquisition falls in it or the previous year (its CEHR entangles the
@@ -224,6 +249,10 @@ interface PoolEntry {
   residualValueAtE: number;
   deconcentration: number;
   unsellableShares: number;
+  spanEnd: number;
+  palierBindingYears: readonly number[];
+  freshSharesSoldByYear: readonly { year: number; shares: number }[];
+  tmiMax: number | null;
 }
 
 const originRank = (origin: Candidate["origin"]): number =>
@@ -244,6 +273,10 @@ function ranked(entry: PoolEntry, w: number): RankedCandidate {
     deconcentration: entry.deconcentration,
     unsellableShares: entry.unsellableShares,
     rows: entry.rows,
+    spanEnd: entry.spanEnd,
+    palierBindingYears: entry.palierBindingYears,
+    freshSharesSoldByYear: entry.freshSharesSoldByYear,
+    tmiMax: entry.tmiMax,
   };
 }
 
@@ -262,7 +295,8 @@ function sortPool(scored: { entry: PoolEntry; ranked: RankedCandidate }[]): void
 
 // Pool construction from a candidate evaluation (feasibility computed once per vector, shared by the
 // three profiles because the filters are r-independent, §5.5).
-function poolEntryOf(candidate: Candidate, evaluation: CandidateEvaluation, violation: FilterViolation | null): PoolEntry {
+function poolEntryOf(candidate: Candidate, evaluation: CandidateEvaluation, violation: FilterViolation | null, ctx: RunContext): PoolEntry {
+  const { filterCfg, all, start, E } = ctx;
   return {
     origin: candidate.origin,
     candidate,
@@ -275,6 +309,10 @@ function poolEntryOf(candidate: Candidate, evaluation: CandidateEvaluation, viol
     residualValueAtE: evaluation.residualValueAtE,
     deconcentration: evaluation.deconcentration,
     unsellableShares: evaluation.unsellableShares,
+    spanEnd: spanEndOf(candidate, evaluation.scoringSales, all, start),
+    palierBindingYears: palierBindingYearsOf(candidate.tranches, all, filterCfg.maxYearShare, start, E),
+    freshSharesSoldByYear: freshSharesSoldByYearOf(candidate.tranches, all, start, E),
+    tmiMax: maxTmiOf(evaluation.rows, filterCfg),
   };
 }
 
@@ -299,6 +337,7 @@ function fatalResult(shape: FatalShape, message: string): OptimizeResult {
     runwayErrors: {},
     profiles: [],
     evaluationsTotal: shape.evaluationsTotal,
+    refresh: EMPTY_REFRESH,
   };
 }
 
@@ -313,6 +352,7 @@ interface RunContext {
   perTypeLots: EngineLot[];
   basis: SearchBasis;
   filterCfg: FilterConfig;
+  refresh: RefreshReport;
   feasible: (candidate: Candidate, evaluation: CandidateEvaluation) => boolean;
   budget: { value: number };
 }
@@ -342,7 +382,12 @@ function composeRun(input: OptimizeInput, start: number, E: number, settings: Re
   };
   const feasible = (candidate: Candidate, evaluation: CandidateEvaluation): boolean =>
     filterViolation(evaluation, candidate, filterCfg) === null;
-  return { input, start, E, settings, r21, all, perTypeLots, basis, filterCfg, feasible, budget: { value: 0 } };
+  const refreshReport: RefreshReport = {
+    modelledGrants: refresh.modelledGrants,
+    grantsRoundedToZero: refresh.grantsRoundedToZero,
+    unmodelledGrantsFrom: refresh.unmodelledGrantsFrom,
+  };
+  return { input, start, E, settings, r21, all, perTypeLots, basis, filterCfg, refresh: refreshReport, feasible, budget: { value: 0 } };
 }
 
 function evaluateInRun(ctx: RunContext, candidate: Candidate, r: number): CandidateEvaluation {
@@ -428,7 +473,7 @@ function scoreRunway(ctx: RunContext): RunwayOutcome {
       const candidate: Candidate = { paceByYear: new Map(), perTypeSaleDate: new Map(), tranches: calendar.tranches, origin: strategy };
       const evaluation = evaluateInRun(ctx, candidate, 0);
       const violation = filterViolation(evaluation, candidate, filterCfg);
-      runwayEntries.push(poolEntryOf(candidate, evaluation, violation));
+      runwayEntries.push(poolEntryOf(candidate, evaluation, violation, ctx));
     } catch (error) {
       runwayErrors[strategy] = messageOf(error);
     }
@@ -485,7 +530,7 @@ function descendSeed(ctx: RunContext, start: Candidate, r: number, seed: "S0" | 
     ctx.budget.value += spent;
   }
   const violation = filterViolation(result.evaluation, result.candidate, filterCfg);
-  finals.push(poolEntryOf(result.candidate, result.evaluation, violation));
+  finals.push(poolEntryOf(result.candidate, result.evaluation, violation, ctx));
   if (result.stopReason === "budget") base.f4.push(seed);
   return {
     seed,
@@ -579,5 +624,6 @@ export function optimize(input: OptimizeInput): OptimizeResult {
     runwayErrors: runway.runwayErrors,
     profiles,
     evaluationsTotal: ctx.budget.value,
+    refresh: ctx.refresh,
   };
 }

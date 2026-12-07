@@ -18,6 +18,11 @@ export function formatAmount(value: number, fractionDigits = 0): string {
   return normaliseSpaces(numberFormat(fractionDigits).format(value));
 }
 
+// Year without grouping, e.g. "2027" (never "2 027").
+export function formatYear(year: number): string {
+  return String(year);
+}
+
 // Amount in euros, e.g. "255 500 €".
 export function formatEur(value: number, fractionDigits = 0): string {
   return `${formatAmount(value, fractionDigits)}${NARROW_NBSP}€`;
@@ -26,6 +31,13 @@ export function formatEur(value: number, fractionDigits = 0): string {
 // Ratio (0.221) to percent without unit, e.g. "22,1" (unit % added by the caller).
 export function formatPercent(ratio: number, fractionDigits = 1): string {
   return formatAmount(ratio * 100, fractionDigits);
+}
+
+// Digits needed to show a ratio as a percent without asserting a false integer (e.g. 0.045 -> 1 digit).
+export function percentFractionDigits(ratio: number): number {
+  const percent = ratio * 100;
+  if (Math.abs(percent - Math.round(percent)) < 1e-9) return 0;
+  return Math.abs(percent - Math.round(percent * 10) / 10) < 1e-9 ? 1 : 2;
 }
 
 // yyyy-mm-dd to dd/mm/yyyy (UX_PRINCIPLES §10).

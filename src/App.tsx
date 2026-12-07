@@ -4,7 +4,9 @@ import DisclaimerBanner from "./components/DisclaimerBanner";
 import Diagnostic from "./components/Diagnostic";
 import EtradeImportView from "./components/import/EtradeImportView";
 import ImportCompletion from "./components/import/ImportCompletion";
+import Optimizer, { type OptimizerEdits, type OptimizerSelection } from "./components/Optimizer";
 import Runway, { type RunwayEdits } from "./components/Runway";
+import type { OptimizeResult } from "./optimizer/optimize";
 import type { Strategy } from "./runway/types";
 import { RULESETS } from "./config/rulesets";
 import { requiredPairs } from "./fx/pairs";
@@ -13,7 +15,7 @@ import { useFxRates } from "./hooks/useFxRates";
 import { usePortfolio } from "./hooks/usePortfolio";
 
 // Import leads the flow: it feeds the dossier that the later tabs read.
-const TABS = ["Import", "Diagnostic", "Runway", "Comparateur", "Scénarios"] as const;
+const TABS = ["Import", "Diagnostic", "Runway", "Optimisation", "Comparateur", "Scénarios"] as const;
 type Tab = (typeof TABS)[number];
 
 // The FX day is read once at mount and fixed for the session: the FX store takes it once.
@@ -47,6 +49,10 @@ export default function App({ todayIso }: { todayIso?: string } = {}) {
   // Runway inputs live here so a tab switch keeps them (design-runway §7.1).
   const [runwayEdits, setRunwayEdits] = useState<RunwayEdits>({});
   const [runwayStrategy, setRunwayStrategy] = useState<Strategy | null>(null);
+  // Optimizer edits, last result and selection live here too: a tab switch keeps the session state (§6.5, B4).
+  const [optimizerEdits, setOptimizerEdits] = useState<OptimizerEdits>({});
+  const [optimizerResult, setOptimizerResult] = useState<OptimizeResult | null>(null);
+  const [optimizerSelection, setOptimizerSelection] = useState<OptimizerSelection | null>(null);
 
   return (
     <div className="min-h-screen">
@@ -101,6 +107,18 @@ export default function App({ todayIso }: { todayIso?: string } = {}) {
             <Diagnostic portfolio={portfolio} fx={fx} />
           ) : activeTab === "Runway" ? (
             <Runway portfolio={portfolio} fx={fx} edits={runwayEdits} onEdit={setRunwayEdits} strategy={runwayStrategy} onStrategy={setRunwayStrategy} />
+          ) : activeTab === "Optimisation" ? (
+            <Optimizer
+              portfolio={portfolio}
+              fx={fx}
+              runwayEdits={runwayEdits}
+              edits={optimizerEdits}
+              onEdit={setOptimizerEdits}
+              result={optimizerResult}
+              onResult={setOptimizerResult}
+              selection={optimizerSelection}
+              onSelection={setOptimizerSelection}
+            />
           ) : activeTab === "Import" ? (
             <section className="col-span-12">
               <EtradeImportView

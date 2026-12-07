@@ -64,7 +64,7 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function medianOf(values: readonly number[]): number {
+export function medianOf(values: readonly number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -72,7 +72,7 @@ function medianOf(values: readonly number[]): number {
 }
 
 // The session parameters: each input is the CGP's edit when present, else the default of the rules or the dossier (H33, H41, H42).
-function paramsOf(edits: RunwayEdits, defaults: { legal: number; horizon: number; wait: number; reference: number }, sessionDayIso: string): RunwayParams {
+export function paramsOf(edits: RunwayEdits, defaults: { legal: number; horizon: number; wait: number; reference: number }, sessionDayIso: string): RunwayParams {
   return {
     targetAnnualAcquisitionGain: edits.targetAnnualAcquisitionGain ?? defaults.legal,
     ordering: edits.ordering ?? "fifo",
