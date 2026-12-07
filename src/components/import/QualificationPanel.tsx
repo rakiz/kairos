@@ -6,6 +6,8 @@ interface QualificationPanelProps {
   result: EtradeImportResult;
   manual: ManualInputs;
   onManual: (patch: Partial<ManualInputs>) => void;
+  // The À vérifier link targets the first input of the first defaulted grant (rev 2.1 §3 B).
+  qualifiedTarget?: string;
 }
 
 // One answer per grant. Every grant without an answer stays not qualified (design-import-completion-ux §4 a).
@@ -31,28 +33,33 @@ function BulkAnswer({ grants, manual, onManual }: { grants: string[] } & Omit<Qu
   );
 }
 
-function GrantOverride({ grant, manual, onManual }: { grant: string } & Omit<QualificationPanelProps, "result">) {
+function GrantOverride({ grant, manual, onManual, qualifiedTarget }: { grant: string } & Omit<QualificationPanelProps, "result">) {
   const answer = answerOf(manual, grant);
   const set = (qualified: boolean) => onManual({ isQualified: { ...manual.isQualified, [grant]: qualified } });
   return (
     <li role="radiogroup" aria-label={`Attribution ${grant}`} className="flex flex-wrap items-baseline gap-6 font-serif text-note text-ink">
       <span className="min-w-40">{grant}</span>
       <label className="flex items-baseline gap-2">
-        <input type="radio" name={`qualified-${grant}`} checked={answer === true} onChange={() => set(true)} />
+        <input id={qualifiedTarget === grant ? `field-isQualified-${grant}` : undefined} type="radio" name={`qualified-${grant}`} checked={answer === true} onChange={() => set(true)} />
         Qualifiée
       </label>
       <label className="flex items-baseline gap-2">
         <input type="radio" name={`qualified-${grant}`} checked={answer !== true} onChange={() => set(false)} />
         Non qualifiée
       </label>
-      {answer === undefined && <span className="italic text-ink-muted">par défaut</span>}
+      {answer === undefined && (
+        <>
+          <span className="italic text-ink-muted">par défaut</span>
+          <span className="italic text-ink-muted">à vérifier — hypothèse fiscale</span>
+        </>
+      )}
     </li>
   );
 }
 
 // §6.2 zone 1: the qualification, closed by default. The default answer (not qualified) is an hypothesis (fiscal).
 // No RSU grant, no zone: the bulk action would have no grant to answer.
-export default function QualificationPanel({ result, manual, onManual }: QualificationPanelProps) {
+export default function QualificationPanel({ result, manual, onManual, qualifiedTarget }: QualificationPanelProps) {
   const grants = [...new Set(result.rsuLots.map((lot) => lot.grantNumber))];
   if (grants.length === 0) return null;
   return (
@@ -61,7 +68,7 @@ export default function QualificationPanel({ result, manual, onManual }: Qualifi
       <details className="border-t border-hair pt-2">
         <summary className="cursor-pointer font-sans text-label font-semibold uppercase tracking-[0.14em] text-ink-muted">Corrections par attribution</summary>
         <ul className="mt-3 space-y-3">
-          {grants.map((grant) => <GrantOverride key={grant} grant={grant} manual={manual} onManual={onManual} />)}
+          {grants.map((grant) => <GrantOverride key={grant} grant={grant} manual={manual} onManual={onManual} qualifiedTarget={qualifiedTarget} />)}
         </ul>
       </details>
     </Zone>

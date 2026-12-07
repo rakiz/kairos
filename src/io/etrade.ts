@@ -31,6 +31,13 @@ export interface EtradeInput {
   snapshot: string;
   horizonDate: string;
   columnOverrides: Record<string, string>;
+  // Admitted-file names per slot (additive): stamped on rejected[] entries as fileName, so two same-named
+  // sheets coming from two files carry distinct identities (importInput.rejectedLabel).
+  glFileName?: string;
+  benefitFileName?: string;
+  holdingStatusFileName?: string;
+  byStatusFileName?: string;
+  holdingBenefitTypeFileName?: string;
 }
 
 export interface ParsedRsuLot {
@@ -68,7 +75,7 @@ export interface EtradeImportResult {
   preHorizonSales: { lotKey: string; saleDate: string; shares: number; salePricePerShare: Tracked<number> }[];
   residuals: { kind: "derived-residual" | "unreconciled" | "manual-price"; grantNumber: string; saleDate: string; quantity: number }[];
   realizedGains: { year: number; qualifiedGain: Tracked<number>; capitalGains: Tracked<number>; complete: boolean }[];
-  rejected: { view: string; sheet: string; rowNumber: number; reason: string }[];
+  rejected: { view: string; sheet: string; rowNumber: number; reason: string; fileName?: string }[];
   checks: { name: string; expected: number; actual: number; ok: boolean }[];
   conflicts: { subject: string; detail: string }[];
   dropped: EtradeInput["dropped"];
@@ -203,10 +210,14 @@ interface Context {
   conflicts: EtradeImportResult["conflicts"];
   checks: EtradeImportResult["checks"];
   overrides: Record<string, string>;
+  // The admitted file of the parse currently running, when it has one: stamped on its rejected[] entries.
+  file?: string;
 }
 
 function reject(ctx: Context, view: string, sheet: string, rowNumber: number, reason: string): void {
-  ctx.rejected.push({ view, sheet, rowNumber, reason });
+  const entry: EtradeImportResult["rejected"][number] = { view, sheet, rowNumber, reason };
+  if (ctx.file !== undefined) entry.fileName = ctx.file;
+  ctx.rejected.push(entry);
 }
 
 function check(ctx: Context, name: string, expected: number, actual: number, tolerance: number): boolean {
@@ -375,13 +386,14 @@ function glStcRow(table: Table, row: Row, ctx: Context): StcLine | null {
   return { purchaseDate, shares };
 }
 
-function parseGlView(workbook: XlsxWorkbook | undefined, ctx: Context): GlView {
+function parseGlView(workbook: XlsxWorkbook | undefined, ctx: Context, file?: string): GlView {
+  const local = file === undefined ? ctx : { ...ctx, file };
   const empty: GlView = { sales: [], stc: [], summary: null };
   if (workbook === undefined) {
-    reject(ctx, "gl", "", 0, "G&L file not provided");
+    reject(local, "gl", "", 0, "G&L file not provided");
     return empty;
   }
-  const table = openTable(ctx, "gl", workbook, null, GL_HEADERS);
+  const table = openTable(local, "gl", workbook, null, GL_HEADERS);
   if (table === null) return empty;
   const view: GlView = { sales: [], stc: [], summary: null };
   for (const row of table.rows) {
@@ -390,7 +402,7 @@ function parseGlView(workbook: XlsxWorkbook | undefined, ctx: Context): GlView {
       if (record === "summary") view.summary = glSummaryOf(table, row);
       continue;
     }
-    const parsed = glRow(table, row, ctx);
+    const parsed = glRow(table, row, local);
     if (parsed === null) continue;
     if ("plan" in parsed) view.sales.push(parsed);
     else view.stc.push(parsed);
@@ -551,16 +563,17 @@ function parseRestrictedSheet(workbook: XlsxWorkbook, ctx: Context, view: Benefi
   }
 }
 
-function parseBenefitView(workbook: XlsxWorkbook | undefined, ctx: Context): BenefitView {
+function parseBenefitView(workbook: XlsxWorkbook | undefined, ctx: Context, file?: string): BenefitView {
+  const local = file === undefined ? ctx : { ...ctx, file };
   const view = emptyBenefitView();
   if (workbook === undefined) {
-    reject(ctx, "benefit", "", 0, "BenefitHistory file not provided");
+    reject(local, "benefit", "", 0, "BenefitHistory file not provided");
     return view;
   }
-  parseEsppSheet(workbook, ctx, view);
-  parseRestrictedSheet(workbook, ctx, view);
-  view.purchases = keepFirst(view.purchases, (purchase) => esppKey(purchase.purchaseDate), ctx, "ESPP");
-  view.tranches = keepFirst(view.tranches, (tranche) => trancheKey(tranche.grant, tranche.vestDate), ctx, "Restricted Stock");
+  parseEsppSheet(workbook, local, view);
+  parseRestrictedSheet(workbook, local, view);
+  view.purchases = keepFirst(view.purchases, (purchase) => esppKey(purchase.purchaseDate), local, "ESPP");
+  view.tranches = keepFirst(view.tranches, (tranche) => trancheKey(tranche.grant, tranche.vestDate), local, "Restricted Stock");
   return view;
 }
 
@@ -682,18 +695,20 @@ function parseUnvestedSheet(workbook: XlsxWorkbook, ctx: Context, view: HoldingV
   }
 }
 
-function parseHoldingView(workbook: XlsxWorkbook | undefined, ctx: Context): HoldingView | null {
+function parseHoldingView(workbook: XlsxWorkbook | undefined, ctx: Context, file?: string): HoldingView | null {
   if (workbook === undefined) return null;
+  const local = file === undefined ? ctx : { ...ctx, file };
   const view: HoldingView = { blocked: [], blockedTotal: null, unvestedTotal: null, grants: [], tranches: [] };
-  parseBlockedSheet(workbook, ctx, view);
-  parseUnvestedSheet(workbook, ctx, view);
+  parseBlockedSheet(workbook, local, view);
+  parseUnvestedSheet(workbook, local, view);
   return view;
 }
 
 // The cross-check family: quantities only, never a price (R2-B1). Grant granted quantities are compared.
-function parseBenefitTypeGrants(workbook: XlsxWorkbook | undefined, ctx: Context): GrantRow[] {
+function parseBenefitTypeGrants(workbook: XlsxWorkbook | undefined, ctx: Context, file?: string): GrantRow[] {
   if (workbook === undefined) return [];
-  const table = openTable(ctx, "holdingBenefitType", workbook, "Restricted Stock", BENEFIT_TYPE_HEADERS);
+  const local = file === undefined ? ctx : { ...ctx, file };
+  const table = openTable(local, "holdingBenefitType", workbook, "Restricted Stock", BENEFIT_TYPE_HEADERS);
   if (table === null) return [];
   const grants: GrantRow[] = [];
   for (const row of table.rows) {
@@ -701,7 +716,7 @@ function parseBenefitTypeGrants(workbook: XlsxWorkbook | undefined, ctx: Context
     const grant = textOf(field(table, row, "grant number"));
     const granted = parseNumber(field(table, row, "granted qty."));
     if (grant === null || typeof granted !== "number") {
-      reject(ctx, "holdingBenefitType", table.sheet, row.rowNumber, "grant row without a valid grant number or granted quantity");
+      reject(local, "holdingBenefitType", table.sheet, row.rowNumber, "grant row without a valid grant number or granted quantity");
       continue;
     }
     grants.push({ grant, grantDate: null, granted });
@@ -713,9 +728,9 @@ function parseBenefitTypeGrants(workbook: XlsxWorkbook | undefined, ctx: Context
 
 // The holdings content only: grants with unvested shares. The price is an attribute, not part of it (R2-B1).
 // Snapshot identities of the holding views present in the input (§5.4), in the order holdingStatus, byStatus.
-export function holdingIdentities(input: Pick<EtradeInput, "holdingStatus" | "byStatus" | "columnOverrides">): string[] {
+export function holdingIdentities(input: Pick<EtradeInput, "holdingStatus" | "byStatus" | "columnOverrides" | "holdingStatusFileName" | "byStatusFileName">): string[] {
   const ctx: Context = { rejected: [], conflicts: [], checks: [], overrides: input.columnOverrides };
-  return [parseHoldingView(input.holdingStatus, ctx), parseHoldingView(input.byStatus, ctx)]
+  return [parseHoldingView(input.holdingStatus, ctx, input.holdingStatusFileName), parseHoldingView(input.byStatus, ctx, input.byStatusFileName)]
     .filter((view): view is HoldingView => view !== null)
     .map(holdingSignature);
 }
@@ -735,7 +750,7 @@ function unvestedOf(view: HoldingView): Map<string, number> {
 // §5.4: the chosen snapshot is the holding view whose identity equals input.snapshot. No match rejects both
 // views. The other view is never merged: its per-grant differences are reported.
 function chooseHolding(input: EtradeInput, ctx: Context): HoldingView | null {
-  const candidates = [parseHoldingView(input.holdingStatus, ctx), parseHoldingView(input.byStatus, ctx)]
+  const candidates = [parseHoldingView(input.holdingStatus, ctx, input.holdingStatusFileName), parseHoldingView(input.byStatus, ctx, input.byStatusFileName)]
     .filter((view): view is HoldingView => view !== null)
     .map((view) => ({ identity: holdingSignature(view), view }));
   const chosen = candidates.find((candidate) => candidate.identity === input.snapshot);
@@ -1189,10 +1204,10 @@ function assertHorizon(horizonDate: string): void {
 export function mapEtradeWorkbooks(input: EtradeInput): EtradeImportResult {
   assertHorizon(input.horizonDate);
   const ctx: Context = { rejected: [], conflicts: [], checks: [], overrides: input.columnOverrides };
-  const gl = parseGlView(input.gl, ctx);
-  const bh = parseBenefitView(input.benefit, ctx);
+  const gl = parseGlView(input.gl, ctx, input.glFileName);
+  const bh = parseBenefitView(input.benefit, ctx, input.benefitFileName);
   const holding = chooseHolding(input, ctx);
-  checkGrantTotals(bh, parseBenefitTypeGrants(input.holdingBenefitType, ctx), ctx);
+  checkGrantTotals(bh, parseBenefitTypeGrants(input.holdingBenefitType, ctx, input.holdingBenefitTypeFileName), ctx);
   checkBlockedTotal(holding, ctx);
   checkUnvestedTotal(holding, ctx);
   checkGlSummary(gl, ctx);

@@ -99,15 +99,16 @@ export function checkRowOf(check: FailingCheck, key: string, index: number): Gat
   };
 }
 
-// Each dropped line owns its row and its ack; a changed label changes the key, so that line asks again.
+// Each dropped line owns its row and its ack; the key is its source-keyed label (rev 2.1 §3 B): two rejections of one
+// sheet have distinct labels, and a change of report order does not re-ask. A changed SOURCE asks again.
 export function droppedLineItems(result: EtradeImportResult): GateRow[] {
   const rejected = result.rejected.map((entry, index) => ({
-    key: `rejected:${rejectedLabel(entry)}:${entry.rowNumber}`,
+    key: rejectedLabel(entry),
     text: `Ligne rejetée : ${rejectedLabel(entry)}.`,
     id: `line-rejected-${index}`,
   }));
   const conflicts = keptConflicts(result).map((conflict, index) => ({
-    key: `conflict:${conflict.subject}`,
+    key: conflict.subject,
     text: `Conflit : ${conflict.subject}.`,
     id: `line-conflict-${index}`,
   }));

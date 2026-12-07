@@ -106,6 +106,17 @@ describe("inputFrom", () => {
     ]);
     expect(input).toMatchObject({ snapshot: "snap", horizonDate: "2026-12-31", columnOverrides: { k: "C" } });
   });
+
+  it("stamps the name of the workbook-bearing role-holder and never the workbook-less one before it", async () => {
+    const files = [
+      { id: 1, name: "ghost.xlsx" }, // holds the role but carries no workbook: never picked, never stamped
+      await fileOf(2, "gl.xlsx", [glExpandedSheet([])]),
+    ];
+    const input = inputFrom(files, { 1: "gl", 2: "gl" }, {}, "snap", "2026-12-31");
+    expect(input.gl).toBe(files[1].workbook);
+    expect(input.glFileName).toBe("gl.xlsx");
+    expect(input).toMatchObject({ snapshot: "snap", horizonDate: "2026-12-31" });
+  });
 });
 
 describe("overrideKey and todayIso", () => {

@@ -129,9 +129,28 @@ describe("EtradeImportView (per-field import, fabricated workbooks)", () => {
     fireEvent.change(fieldInput("G&L étendu"), { target: { files: [await fileOf("export-gl.xlsx", [glExpandedSheet([])])] } });
     expect(await screen.findByText("Reconnu : G&L étendu (principal)")).toBeInTheDocument();
     fireEvent.change(fieldInput("Historique des avantages"), { target: { files: [await fileOf("export-rs.xlsx", [benefitEsppSheet([]), benefitRestrictedSheet(RS_ROWS)])] } });
-    expect(await screen.findByText("Reconnu : Historique des avantages")).toBeInTheDocument();
+    // Z1 (rev 2.1 §3 A): the drops fold away once both required files are admitted; the toggle restores their status.
+    expect(await screen.findByText("Fichiers : 2 reconnus.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Modifier les fichiers" }));
+    expect(screen.getByText("Reconnu : Historique des avantages")).toBeInTheDocument();
     expect(await screen.findByText(/non simulable tant que non converti/)).toBeInTheDocument();
     expect((await screen.findAllByText("G-1001")).length).toBeGreaterThan(0);
+  });
+
+  it("re-opens the three folds with « Modifier les fichiers »", async () => {
+    render(<EtradeImportView fx={previewFx()} />);
+    fireEvent.change(fieldInput("G&L étendu"), { target: { files: [await fileOf("export-gl.xlsx", [glExpandedSheet([])])] } });
+    expect(await screen.findByText("Reconnu : G&L étendu (principal)")).toBeInTheDocument();
+    expect(screen.queryByText("Fichiers : 1 reconnus.")).toBeNull();
+    fireEvent.change(fieldInput("Historique des avantages"), { target: { files: [await fileOf("export-rs.xlsx", [benefitEsppSheet([]), benefitRestrictedSheet(RS_ROWS)])] } });
+    expect(await screen.findByText("Fichiers : 2 reconnus.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Champ G&L étendu" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Champ Instantané de détention" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Modifier les fichiers" }));
+    expect(screen.getByRole("region", { name: "Champ G&L étendu" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Champ Historique des avantages" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Champ Instantané de détention" })).toBeInTheDocument();
+    expect(screen.queryByText("Fichiers : 2 reconnus.")).toBeNull();
   });
 
   it("explains the horizon date under its input (§6.5)", () => {

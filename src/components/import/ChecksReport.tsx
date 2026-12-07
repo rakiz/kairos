@@ -64,12 +64,13 @@ function RejectSections({ result }: ChecksReportProps) {
         L'information figure dans les fichiers, mais elle est mal formée ou contredit une autre vue : l'outil ne la devine pas.
       </p>
       {count === 0 && <p className="m-0 font-serif text-note italic text-ink-muted">Aucun rejet, aucun conflit.</p>}
+      {/* The row ids are the Z2 link targets; their numbering is the same source order gate.ts uses. */}
       <ul>
         {result.rejected.map((entry, index) => (
-          <li key={`rejected-${index}`} className={ROW}>{rejectedLabel(entry)} : {entry.reason}</li>
+          <li key={`rejected-${index}`} id={`line-rejected-${index}`} tabIndex={-1} className={ROW}>{rejectedLabel(entry)} : {entry.reason}</li>
         ))}
         {conflicts.map((conflict, index) => (
-          <li key={`conflict-${index}`} className={ROW}>{conflict.subject} : {conflict.detail}</li>
+          <li key={`conflict-${index}`} id={`line-conflict-${index}`} tabIndex={-1} className={ROW}>{conflict.subject} : {conflict.detail}</li>
         ))}
       </ul>
     </Zone>

@@ -12,6 +12,11 @@ the demo status and the privacy notice (once), then three `ImportField` blocks (
 optional), the horizon date, the gate message and, when ready, the read zones and the completion slot. The commit report
 is owned by `App.tsx` and rendered in Z0 (`DossierContinuity.tsx`), not in this view.
 
+W3 (rev 2.1 §3 A): `FileDrops` is the Z1 collapse. Once the G&L and benefit files are admitted, only the three drops fold
+into « Fichiers : {n} reconnus. » + the « Modifier les fichiers » toggle; the toggle re-opens them (and closes them
+again). The drops stay mounted but `hidden` while collapsed, so a file read still in flight can reach the pipeline.
+The kicker, intro, demo status, privacy notice, horizon and snapshot selector stay in place.
+
 Takes the App's FX store as the required `fx` prop (the preview converts with `fx.todayIso` as its day, passed on to `LotsTable`).
 The optional `demo` prop (`{ lotCount, loadDemo }`) carries the App's portfolio demo loader: this view does not own the
 portfolio. App.tsx passes it on the Import tab (App.tsx:101), so the « cas type » action is rendered in the app.

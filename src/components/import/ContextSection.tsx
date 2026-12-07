@@ -17,7 +17,7 @@ interface ContextSectionProps {
 // The context is validated ALONE (attempt 9.7): the draft lots of the import are not part of this form's check.
 export default function ContextSection({ context, saved, onSave, regimeYears, esppExcludedFromGrossIncome }: ContextSectionProps) {
   return (
-    <details className="border-t border-ink pt-4">
+    <details id="zone-context" className="border-t border-ink pt-4">
       <summary className={`${KICKER} cursor-pointer`}>Contexte client, requis avant simulation</summary>
       <p className={`${NOTE} mt-3`}>{saved ? "Contexte enregistré pour cet import." : "Non enregistré : les valeurs actuelles du dossier sont conservées à l'import."}</p>
       <div className="mt-4">

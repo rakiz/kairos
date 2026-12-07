@@ -17,8 +17,16 @@ Component tests of the completion and commit, on the clean dossier of the accept
   `revealField` is also called directly on a nested fixture.
 - Composition (AC18): each of the eight blocking `PendingField` classes yields one Bloquant row with its named
   link target; an unmapped class throws from `gapRowOf`.
-- Dropped lines (AC19): one row and one checkbox per line; the gate stays closed until every line is confirmed; a
-  changed line re-asks and a line that disappears drops its row. Confirmed lines leave the Bloquant group.
+- Dropped lines (AC19): N rows of one sheet get N independent checkboxes (one ack never clears its siblings); the gate
+  stays closed until every line is confirmed; a changed source label re-asks, renumbering the report order keeps the
+  acks, and a line that disappears drops its row. Two admitted holding files with the same `Blocked` sheet, same line
+  and a same-named defect get distinct source-keyed labels (`<fichier> — Instantané de détention (Blocked), ligne 2`)
+  and acknowledge independently end-to-end (the ack of one leaves the sibling's row and checkbox); two `view: "gl"`
+  rejections, mapper-realistic in shape but over a fabricated input, get their own rows (the real-mapper cross-file case is above). The missing-holdings shape (valid post-horizon G&L,
+  RS event beyond G&L corroboration, no holding file) keeps the `field-sale-<lot>|<date>` target rendered.
+  Confirmed lines leave the Bloquant group; the `line-rejected-<n>` / `line-conflict-<n>` rows are `tabIndex={-1}`.
+- W3 marks and ids (AC9, AC16): every defaulted row shows visible « à vérifier — … » beside the value, Z6 disclosures
+  are closed on first render, and every real gate/advisory link resolves to a target that opens and focuses.
 - The summary: one À vérifier line per hypothesis kind with its count and a `field-<field>-<subject>` target.
 - The happy path, the commit report and the post-horizon residual sale are unchanged in substance: the residual
   row now uses the Z2 wording and the `field-sale-<lot>|<date>` target.

@@ -5,7 +5,9 @@ its arguments: `mapEtradeWorkbooks(input)` reads no file, no clock, no DOM. The 
 and passes the parsed workbooks in; the reader (`xlsx.ts`) is the only producer.
 
 - Types: `FieldStatus`, `Tracked<T>` (value, proposal, status, source), `EtradeInput`, `ParsedRsuLot`,
-  `ParsedEsppLot`, `EtradeImportResult`, exactly as §7.1.
+  `ParsedEsppLot`, `EtradeImportResult`, exactly as §7.1 — plus the additive admitted-file slots on
+  `EtradeInput` (`glFileName`, `benefitFileName`, `holdingStatusFileName`, `byStatusFileName`,
+  `holdingBenefitTypeFileName`), naming the file the parse read.
 - Views: G&L expanded (first sheet), BenefitHistory (`ESPP`, `Restricted Stock`), holdings
   (`Blocked`, `Unvested`, primary `holdingStatus`, alternative `byStatus`), and the cross-check
   `Restricted Stock` of the holding by benefit type. The collapsed G&L is never read (B6).
@@ -58,7 +60,10 @@ Read and decided by the mapper:
 - `rejected[]` convention (F9; the §7.1 type is kept): `view` names the family or the stage. A lot rejection
   has `view: "lot"`, `sheet` = the lot key, `rowNumber: 0`. A snapshot rejection has `view: "holding"`,
   `sheet: "holdingStatus, byStatus"`, `rowNumber: 0`. A row rejection has `sheet` = the sheet name and the
-  real row number. The slice-3 preview renders by `view` first; `rowNumber` 0 means no row.
+  real row number. Each parse stamps its admitted file's name on the entry as `fileName` (additive; absent
+  for the view-level snapshot mismatch (etrade.ts:762), the post-parse G&L « no lot matches » reject
+  (etrade.ts:1005) and the post-parse lot rounding (etrade.ts:1105, :1110) — they belong to no single file). The slice-3
+  preview renders by `view` first; `rowNumber` 0 means no row.
 
 Interpretations and assumptions (each cites its design line):
 

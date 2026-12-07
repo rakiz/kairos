@@ -5,6 +5,13 @@ import ReadFieldsZone from "./ReadFieldsZone";
 import { usePortfolio } from "../../hooks/usePortfolio";
 import type { EtradeImportResult, ParsedEsppLot, ParsedRsuLot, Tracked } from "../../io/etrade";
 import { cleanDossierResult } from "../../io/__fixtures__/cleanDossier";
+import { holdingIdentities, mapEtradeWorkbooks } from "../../io/etrade";
+import { admittedFiles, admitFiles, inputFrom, rolesOf, type Field, type FieldEntry } from "../../io/importInput";
+import { readXlsx, type XlsxWorkbook } from "../../io/xlsx";
+import {
+  benefitEsppSheet, benefitRestrictedSheet, buildXlsx, glExpandedSheet, holdingBlockedSheet, holdingUnvestedSheet,
+  TIME_STYLES, type LayoutRow, type XlsxSheetSpec,
+} from "../../io/__fixtures__/xlsxWriter";
 import ImportCompletion from "./ImportCompletion";
 import type { ImportSummary } from "../../io/completion";
 import CommitGate from "./CommitGate";
@@ -36,6 +43,87 @@ function Harness({ value, onReport = () => undefined }: { value: EtradeImportRes
       <ImportCompletion result={value} clientContext={portfolio.clientContext} commitImport={portfolio.commitImport} report={onReport} reset={() => undefined} />
     </>
   );
+}
+
+// The real pipeline (admit → roles → input → map) over in-memory fabricated books. Two admitted holding files
+// with the same sheets, each carrying one unusable Blocked row at the same source line.
+const CROSS_GL: LayoutRow[] = [
+  {
+    "Record Type": "Sell", "Plan Type": "RS", "Grant Number": "G-2001", "Vest Date": "05/15/2022",
+    Quantity: 40, "Date Sold": "11/02/2022", "Proceeds Per Share": "$35.00", "Ordinary Income Recognized": 200,
+    "Vest Date FMV": 30, "Purchase Date": "--", "Purchase Price": 0,
+    "Adjusted Cost Basis Per Share": "--", "Purchase Date Fair Mkt. Value": "--",
+  },
+];
+const CROSS_ESPP: LayoutRow[] = [
+  {
+    "Record Type": "Purchase", "Purchase Date": "15-SEP-2024", "Purchase Price": 150, "Purchased Qty.": 50,
+    "Purchase Date FMV": "$187.25", "Tax Collection Shares": 0, "Grant Date FMV": "$160.00",
+    "Contribution Source": "Company Contribution",
+  },
+];
+const CROSS_RS: LayoutRow[] = [
+  { "Record Type": "Grant", "Grant Number": "G-2001", "Grant Date": "15-MAR-2021", "Granted Qty.": 150 },
+  { "Record Type": "Vest Schedule", "Grant Number": "G-2001", "Vest Date": "05/15/2022", "Granted Qty.": 100 },
+  { "Record Type": "Vest Schedule", "Grant Number": "G-2001", "Vest Date": "05/15/2026", "Granted Qty.": 50 },
+];
+const CROSS_BLOCKED_BAD: LayoutRow[] = [
+  { "Record Type": "unexercisedgrant", "Vest Date": "15-MAY-2026", "Blocked Qty.": 50, "Est. Market Value": 2000 },
+  { "Record Type": "Overall Total", "Est. Market Value": 0 },
+];
+const CROSS_UNVESTED: LayoutRow[] = [
+  { "Record Type": "Grant", "Grant Number": "G-2001", "Grant Date": "15-MAR-2021", "Est. Market Value": 2000, "Unvested Qty.": 50 },
+  { "Record Type": "Vest Schedule", "Grant Number": "G-2001", "Vest Date": "05/15/2022", "Granted Qty.": 100, "Unvested Qty.": 0, "Market Value at Release": 30 },
+  { "Record Type": "Overall Total", "Est. Market Value": 2000 },
+];
+
+// Missing-holdings shape: a valid G&L with a post-horizon sale, an RS event beyond the G&L corroboration
+// (a manual-price residual, price null) and no holding file at all.
+const MISSING_GL: LayoutRow[] = [
+  {
+    "Record Type": "Sell", "Plan Type": "RS", "Grant Number": "G-2001", "Vest Date": "05/15/2022",
+    Quantity: 40, "Date Sold": "11/02/2026", "Proceeds Per Share": "$35.00", "Ordinary Income Recognized": 400,
+    "Vest Date FMV": 30, "Purchase Date": "--", "Purchase Price": 0,
+    "Adjusted Cost Basis Per Share": "--", "Purchase Date Fair Mkt. Value": "--",
+  },
+];
+const MISSING_RS: LayoutRow[] = [
+  { "Record Type": "Grant", "Grant Number": "G-2001", "Grant Date": "15-MAR-2021", "Granted Qty.": 150 },
+  { "Record Type": "Grant", "Grant Number": "G-2002", "Grant Date": "15-MAR-2023", "Granted Qty.": 25 },
+  { "Record Type": "Vest Schedule", "Grant Number": "G-2001", "Vest Date": "05/15/2022", "Granted Qty.": 100 },
+  { "Record Type": "Vest Schedule", "Grant Number": "G-2001", "Vest Date": "05/15/2026", "Granted Qty.": 50 },
+  { "Record Type": "Vest Schedule", "Grant Number": "G-2002", "Vest Date": "05/15/2026", "Granted Qty.": 25 },
+  { "Record Type": "Event", "Grant Number": "G-2002", "Event Type": "Shares sold", Date: "11/02/2026", "Qty. or Amount": 25 },
+];
+
+async function book(sheets: XlsxSheetSpec[]): Promise<XlsxWorkbook> {
+  return readXlsx(await buildXlsx({ sheets, ...TIME_STYLES }));
+}
+
+async function mappedResultOf(files: { id: number; name: string; workbook: XlsxWorkbook }[], horizonDate = "2025-01-01"): Promise<EtradeImportResult> {
+  const fieldOf = (name: string): Field => (name.startsWith("gl") ? "gl" : name.startsWith("bh") ? "benefit" : "snapshot");
+  let entries: FieldEntry[] = [];
+  for (const file of files) entries = admitFiles(entries, fieldOf(file.name), [file]);
+  const roles = rolesOf(entries);
+  const admitted = admittedFiles(entries);
+  const identities = holdingIdentities(inputFrom(admitted, roles, {}, "", horizonDate));
+  return mapEtradeWorkbooks(inputFrom(admitted, roles, {}, identities[0] ?? "", horizonDate));
+}
+
+async function crossFileHoldings(): Promise<EtradeImportResult> {
+  return mappedResultOf([
+    { id: 1, name: "gl.xlsx", workbook: await book([glExpandedSheet(CROSS_GL)]) },
+    { id: 2, name: "bh.xlsx", workbook: await book([benefitEsppSheet(CROSS_ESPP), benefitRestrictedSheet(CROSS_RS)]) },
+    { id: 3, name: "detention-principale.xlsx", workbook: await book([holdingBlockedSheet(CROSS_BLOCKED_BAD), holdingUnvestedSheet(CROSS_UNVESTED)]) },
+    { id: 4, name: "detention-alternative.xlsx", workbook: await book([holdingBlockedSheet(CROSS_BLOCKED_BAD), holdingUnvestedSheet(CROSS_UNVESTED)]) },
+  ]);
+}
+
+async function missingHoldingsResult(): Promise<EtradeImportResult> {
+  return mappedResultOf([
+    { id: 1, name: "gl.xlsx", workbook: await book([glExpandedSheet(MISSING_GL)]) },
+    { id: 2, name: "bh.xlsx", workbook: await book([benefitEsppSheet(CROSS_ESPP), benefitRestrictedSheet(MISSING_RS)]) },
+  ]);
 }
 
 const COMMIT = "Valider l'import";
@@ -106,7 +194,7 @@ describe("the defaults of the import (design-import-completion-ux §4)", () => {
     expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
     const price = screen.getByLabelText("Prix de vest, G-2001:2026-05-15 (USD)");
     expect(price).toHaveValue("40");
-    expect(within(price.closest("td") as HTMLElement).getByText("proposé")).toBeInTheDocument();
+    expect(within(price.closest("td") as HTMLElement).getByText("à vérifier — proposé")).toBeInTheDocument();
     expect(within(price.closest("td") as HTMLElement).getByText(/prix proposé = valeur comptable actuelle/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Accepter la proposition de prix de vest" })).toBeNull();
     expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
@@ -128,6 +216,19 @@ describe("the defaults of the import (design-import-completion-ux §4)", () => {
     render(<Harness value={dossier} />);
     expect(screen.getByText(/plus-value qualifiée calculée par l'import, 200/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
+  });
+
+  it("marks every defaulted row with visible « à vérifier » text, never a tooltip alone", async () => {
+    const dossier = await cleanDossierResult();
+    const { container } = render(<Harness value={dossier} />);
+    const mark = /^à vérifier — (proposé|hypothèse fiscale|hypothèse)$/;
+    const lots = within(container.querySelector("details#zone-lots") as HTMLElement).getAllByText(mark);
+    expect(lots.length).toBeGreaterThan(0);
+    const years = within(container.querySelector("details#zone-years") as HTMLElement).getAllByText(mark);
+    expect(years.length).toBeGreaterThan(0);
+    const qualification = within(container.querySelector("details#zone-qualification") as HTMLElement).getAllByText(mark);
+    expect(qualification.length).toBeGreaterThan(0);
+    expect(within(container.querySelector("#zone-commit") as HTMLElement).queryAllByTitle(/./)).toHaveLength(0);
   });
 });
 
@@ -201,7 +302,9 @@ describe("commit report (design-import-completion-ux §6.4, F2)", () => {
     const { container } = render(<Harness value={withDrops} onReport={(summary) => reported.push(summary)} />);
     const zone = container.querySelector("#zone-commit") as HTMLElement;
     expect(screen.getByText(`Validation bloquée : 3 ${COUNT_TEXT}.`)).toBeInTheDocument();
-    expect(within(zone).getAllByText("Ligne rejetée : Lot G-2001:2026-05-15.")).toHaveLength(2);
+    // Two rejections of one sheet carry their own source line, so they are two independently acked rows.
+    expect(within(zone).getByText("Ligne rejetée : Lot G-2001:2026-05-15, ligne 3.")).toBeInTheDocument();
+    expect(within(zone).getByText("Ligne rejetée : Lot G-2001:2026-05-15, ligne 4.")).toBeInTheDocument();
     expect(within(zone).getByText("Conflit : G-2001:2026-05-15.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: COMMIT })).toBeDisabled();
     const boxes = within(zone).getAllByRole("checkbox", { name: ACK_LINE });
@@ -234,7 +337,7 @@ describe("summary zone and closed zones (design-import-completion-ux §6, A6)", 
   it("opens every zone closed by default, the read zone and each per-grant disclosure included", async () => {
     const dossier = await cleanDossierResult();
     const { container } = render(<Harness value={dossier} />);
-    for (const id of ["zone-qualification", "zone-lots", "zone-years", "zone-rejects"]) {
+    for (const id of ["zone-qualification", "zone-lots", "zone-years", "zone-rejects", "zone-optional", "zone-context"]) {
       const zone = container.querySelector(`details#${id}`);
       expect(zone, id).not.toBeNull();
       expect(zone).not.toHaveAttribute("open");
@@ -285,22 +388,41 @@ describe("summary zone and closed zones (design-import-completion-ux §6, A6)", 
     expect(container.querySelector("details#zone-qualification")).toBeNull();
     expect(screen.queryByText(/Qualification des attributions/)).toBeNull();
   });
+
+  it("states the Z3 empty sentence when no lot and no past-sale year exist", async () => {
+    const dossier = await cleanDossierResult();
+    const { container } = render(<Harness value={{ ...dossier, rsuLots: [], esppLots: [], realizedGains: [] }} />);
+    expect(screen.getByText("Aucun lot ni année à corriger.")).toBeInTheDocument();
+    expect(container.querySelector("details#zone-lots")).toBeNull();
+    expect(container.querySelector("details#zone-years")).toBeNull();
+  });
+
+  it("keeps the residual-sale target rendered in the valid post-horizon G&L + missing holdings shape", async () => {
+    const result = await missingHoldingsResult();
+    const { container } = render(<Harness value={result} />);
+    expect(screen.queryByText("Aucun lot ni année à corriger.")).toBeNull();
+    const zone = container.querySelector("details#zone-years");
+    expect(zone).not.toBeNull();
+    expect(zone?.querySelector('[id="field-sale-G-2002:2026-05-15|2026-11-02"]') ?? null).not.toBeNull();
+    const gate = container.querySelector("#zone-commit") as HTMLElement;
+    expect(within(gate).getByRole("link", { name: "Renseigner dans les années" })).toHaveAttribute("href", "#field-sale-G-2002:2026-05-15|2026-11-02");
+  });
 });
 
 describe("post-horizon residual sale (B1, §5.3 d)", () => {
   it("lists the defaulted price with its mark and notice; a correction clears the hypothesis and the commit stays open", async () => {
     const dossier = await cleanDossierResult();
     const residual = { lotKey: "G-2001:2024-05-15", saleDate: "2025-06-01", shares: 5, salePricePerShare: tracked<number>(null, "manual-required") };
-    render(<Harness value={{ ...dossier, sales: [...dossier.sales, residual] }} />);
-    const years = document.querySelector("details#zone-years") as HTMLElement;
+    const { container } = render(<Harness value={{ ...dossier, sales: [...dossier.sales, residual] }} />);
+    const years = container.querySelector("details#zone-years") as HTMLElement;
     const price = screen.getByLabelText("Prix de vente, G-2001:2024-05-15, 2025-06-01 (USD)");
     expect(price).toHaveValue("40");
-    expect(within(years).getByText("hypothèse fiscale")).toBeInTheDocument();
+    expect(within(years).getByText("à vérifier — hypothèse fiscale")).toBeInTheDocument();
     expect(within(years).getByText(/Prix de vente futur = valeur comptable actuelle/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
     fireEvent.change(price, { target: { value: "30" } });
     expect(price).toHaveValue("30");
-    expect(within(years).queryByText("hypothèse fiscale")).toBeNull();
+    expect(within(years).queryByText("à vérifier — hypothèse fiscale")).toBeNull();
     expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
   });
 
@@ -416,6 +538,29 @@ describe("zone link reveal (M1, AC2)", () => {
     expect(container.querySelector("#inner")).toHaveAttribute("open");
     expect(document.activeElement).toBe(container.querySelector("#deep"));
   });
+
+  it("gives every real gate and advisory link a target that opens and focuses", async () => {
+    const dossier = await cleanDossierResult();
+    const incomplete = {
+      realizedGains: [{ year: 2022, qualifiedGain: tracked<number>(null, "manual-required"), capitalGains: tracked<number>(null, "manual-required"), complete: false }],
+    };
+    const { container } = render(<Harness value={{ ...dossier, ...incomplete }} />);
+    const gate = container.querySelector("#zone-commit") as HTMLElement;
+    const links = within(gate).getAllByRole("link");
+    expect(links.length).toBeGreaterThan(1);
+    for (const link of links) {
+      const id = (link.getAttribute("href") ?? "").slice(1);
+      expect(id).not.toBe("");
+      expect(container.querySelector(`[id="${id}"]`), id).not.toBeNull();
+    }
+    const qualified = within(gate).getAllByRole("link", { name: "Renseigner dans les années" })[1];
+    fireEvent.click(qualified);
+    const years = container.querySelector("details#zone-years") as HTMLDetailsElement;
+    const target = container.querySelector('[id="field-year-2022-qualified"]') as HTMLElement;
+    expect(years.open).toBe(true);
+    expect(document.activeElement).toBe(target);
+    expect(target).toHaveClass("outline-2", "outline-ink");
+  });
 });
 
 describe("gate composition (AC18)", () => {
@@ -442,32 +587,109 @@ describe("gate composition (AC18)", () => {
 });
 
 describe("per-line dropped acknowledgement (AC19)", () => {
-  it("asks once per line, re-asks on a changed label and drops a vanished line", async () => {
+  it("acks N rows of one sheet independently: one checkbox never acks its siblings", async () => {
+    const dossier = await cleanDossierResult();
+    const many: EtradeImportResult = {
+      ...dossier,
+      rejected: [
+        { view: "lot", sheet: "LOT-A", rowNumber: 1, reason: "fabricated" },
+        { view: "lot", sheet: "LOT-A", rowNumber: 2, reason: "fabricated" },
+        { view: "lot", sheet: "LOT-A", rowNumber: 3, reason: "fabricated" },
+      ],
+    };
+    const { container } = render(<Harness value={many} />);
+    const zone = container.querySelector("#zone-commit") as HTMLElement;
+    for (const line of [1, 2, 3]) {
+      expect(within(zone).getByText(`Ligne rejetée : Lot LOT-A, ligne ${line}.`)).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole("checkbox", { name: ACK_LINE })).toHaveLength(3);
+    fireEvent.click(screen.getAllByRole("checkbox", { name: ACK_LINE })[0]);
+    expect(screen.getAllByRole("checkbox", { name: ACK_LINE })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: COMMIT })).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("checkbox", { name: ACK_LINE })[0]);
+    fireEvent.click(screen.getAllByRole("checkbox", { name: ACK_LINE })[0]);
+    expect(screen.queryByRole("checkbox", { name: ACK_LINE })).toBeNull();
+    expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
+  });
+
+  it("keeps acks on report renumbering, re-asks on a source label change, drops a vanished line", async () => {
     const dossier = await cleanDossierResult();
     const first: EtradeImportResult = {
       ...dossier,
-      rejected: [{ view: "lot", sheet: "LOT-A", rowNumber: 1, reason: "fabricated" }],
+      rejected: [
+        { view: "lot", sheet: "LOT-A", rowNumber: 1, reason: "fabricated" },
+        { view: "lot", sheet: "LOT-A", rowNumber: 2, reason: "fabricated" },
+      ],
       conflicts: [{ subject: "LOT-B", detail: "fabricated" }],
     };
-    const { rerender } = render(<Harness value={first} />);
-    expect(screen.getByText(`Validation bloquée : 2 ${COUNT_TEXT}.`)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Voir dans les rejets et conflits" }).map((link) => link.getAttribute("href"))).toEqual(["#line-rejected-0", "#line-conflict-0"]);
+    const { container, rerender } = render(<Harness value={first} />);
+    expect(screen.getByText(`Validation bloquée : 3 ${COUNT_TEXT}.`)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Voir dans les rejets et conflits" }).map((link) => link.getAttribute("href"))).toEqual(["#line-rejected-0", "#line-rejected-1", "#line-conflict-0"]);
+    for (const id of ["line-rejected-0", "line-rejected-1", "line-conflict-0"]) {
+      const row = container.querySelector(`#${id}`);
+      expect(row, id).not.toBeNull();
+      expect(row).toHaveAttribute("tabindex", "-1");
+    }
     screen.getAllByRole("checkbox", { name: ACK_LINE }).forEach((box) => fireEvent.click(box));
     expect(screen.queryByRole("checkbox", { name: ACK_LINE })).toBeNull();
     expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
 
-    const changed: EtradeImportResult = { ...first, rejected: [{ ...first.rejected[0], sheet: "LOT-A2" }] };
+    // Renumbering the report order does not change a source-keyed label, so no ack is lost.
+    rerender(<Harness value={{ ...first, rejected: [...first.rejected].reverse() }} />);
+    expect(screen.queryByRole("checkbox", { name: ACK_LINE })).toBeNull();
+    expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
+
+    const changed: EtradeImportResult = { ...first, rejected: [{ ...first.rejected[0], sheet: "LOT-A2" }, first.rejected[1]] };
     rerender(<Harness value={changed} />);
-    expect(screen.getByText("Ligne rejetée : Lot LOT-A2.")).toBeInTheDocument();
+    expect(screen.getByText("Ligne rejetée : Lot LOT-A2, ligne 1.")).toBeInTheDocument();
     expect(screen.getAllByRole("checkbox", { name: ACK_LINE })).toHaveLength(1);
     expect(screen.getByRole("button", { name: COMMIT })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: ACK_LINE }));
     expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
 
-    const gone: EtradeImportResult = { ...first, rejected: [] };
-    rerender(<Harness value={gone} />);
-    expect(screen.queryByText("Ligne rejetée : Lot LOT-A2.")).toBeNull();
+    rerender(<Harness value={{ ...first, rejected: [] }} />);
+    expect(screen.queryByText("Ligne rejetée : Lot LOT-A2, ligne 1.")).toBeNull();
+    expect(screen.queryByText("Ligne rejetée : Lot LOT-A, ligne 2.")).toBeNull();
     expect(screen.queryByRole("checkbox", { name: ACK_LINE })).toBeNull();
+    expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
+  });
+
+  it("labels two rejected holding files distinctly by their admitted file, same sheet name and line", async () => {
+    const result = await crossFileHoldings();
+    const { container } = render(<Harness value={result} />);
+    const zone = container.querySelector("#zone-commit") as HTMLElement;
+    expect(within(zone).getByText("Ligne rejetée : detention-alternative.xlsx — Instantané de détention (Blocked), ligne 2.")).toBeInTheDocument();
+    expect(within(zone).getByText("Ligne rejetée : detention-principale.xlsx — Instantané de détention (Blocked), ligne 2.")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox", { name: ACK_LINE })).toHaveLength(2);
+  });
+
+  it("acks one rejected holding file without clearing its same-named sibling (cross-file, AC19)", async () => {
+    const result = await crossFileHoldings();
+    const { container } = render(<Harness value={result} />);
+    const zone = container.querySelector("#zone-commit") as HTMLElement;
+    fireEvent.click(screen.getAllByRole("checkbox", { name: ACK_LINE })[0]);
+    expect(within(zone).getByText("Ligne rejetée : detention-principale.xlsx — Instantané de détention (Blocked), ligne 2.")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox", { name: ACK_LINE })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: COMMIT })).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("checkbox", { name: ACK_LINE })[0]);
+    expect(screen.queryByRole("checkbox", { name: ACK_LINE })).toBeNull();
+    expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
+  });
+
+  it("acks two G&L_Expanded rejections, mapper-realistic in shape (fabricated input) (distinct source rows)", async () => {
+    const dossier = await cleanDossierResult();
+    const rejected: EtradeImportResult["rejected"] = [
+      { view: "gl", sheet: "G&L_Expanded", rowNumber: 12, reason: "sale row without a valid date, quantity or price", fileName: "gl-export.xlsx" },
+      { view: "gl", sheet: "G&L_Expanded", rowNumber: 15, reason: "sale row without a valid date, quantity or price", fileName: "gl-export.xlsx" },
+    ];
+    const { container } = render(<Harness value={{ ...dossier, rejected }} />);
+    const zone = container.querySelector("#zone-commit") as HTMLElement;
+    expect(within(zone).getByText("Ligne rejetée : gl-export.xlsx — G&L_Expanded, ligne 12.")).toBeInTheDocument();
+    expect(within(zone).getByText("Ligne rejetée : gl-export.xlsx — G&L_Expanded, ligne 15.")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox", { name: ACK_LINE })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("checkbox", { name: ACK_LINE })[0]);
+    expect(screen.getByRole("button", { name: COMMIT })).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("checkbox", { name: ACK_LINE })[0]);
     expect(screen.getByRole("button", { name: COMMIT })).toBeEnabled();
   });
 });

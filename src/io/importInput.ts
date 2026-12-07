@@ -38,11 +38,24 @@ export const RESIDUAL_LABEL: Record<"derived-residual" | "unreconciled" | "manua
   "manual-price": "prix de vente après horizon : hypothèse au prix comptable actuel, modifiable",
 };
 
-// Rejected rows (etrade.md): a lot rejection has view "lot"; a snapshot rejection has view "holding" and no row.
-export function rejectedLabel(entry: { view: string; sheet: string; rowNumber: number }): string {
-  if (entry.view === "lot") return `Lot ${entry.sheet}`;
-  if (entry.view === "holding") return "Instantané de détention";
-  return entry.rowNumber > 0 ? `${entry.sheet}, ligne ${entry.rowNumber}` : entry.sheet;
+// Rejected rows (etrade.md): the label is the SOURCE identity — the admitted file, the sheet and its source-file
+// line — never the row's position in the report, so two rejections of one sheet stay distinct, including when the
+// same sheet name comes from two admitted files (two holding files, or Restricted Stock on both sides).
+const REJECT_VIEW_LABEL: Record<string, string> = {
+  gl: "G&L étendu",
+  benefit: "Historique des avantages",
+  holding: "Instantané de détention",
+  holdingBenefitType: "Contrôle croisé par type d'avantage",
+  lot: "Lot",
+};
+
+export function rejectedLabel(entry: { view: string; sheet: string; rowNumber: number; fileName?: string }): string {
+  const source = entry.sheet || REJECT_VIEW_LABEL[entry.view] || entry.view;
+  const line = entry.rowNumber > 0 ? `, ligne ${entry.rowNumber}` : "";
+  const file = entry.fileName === undefined ? "" : `${entry.fileName} — `;
+  if (entry.view === "lot") return `Lot ${source}${line}`;
+  if (entry.view === "holding") return `${file}Instantané de détention (${source})${line}`;
+  return `${file}${source}${line}`;
 }
 
 // Mark-carrying statuses: the value is derived, so its source is shown on focus.
@@ -210,6 +223,12 @@ function pick(files: IngestedFile[], roles: Roles, slot: ViewSlot): XlsxWorkbook
   return files.find((file) => roles[file.id] === slot && file.workbook !== undefined)?.workbook;
 }
 
+// The admitted file of a slot: the same predicate as pick() — the first file holding the role that HAS a
+// workbook. Files without a workbook are never stamped.
+function pickName(files: IngestedFile[], roles: Roles, slot: ViewSlot): string | undefined {
+  return files.find((file) => roles[file.id] === slot && file.workbook !== undefined)?.name;
+}
+
 // The mapper input for the current roles. Files with no role are not read. A set-aside file (recognition `dropped`)
 // is echoed with its reason: a collapsed variant (subset-of-expanded) or the collapsed G&L (cross-check-only, B6).
 export function inputFrom(
@@ -231,6 +250,11 @@ export function inputFrom(
     holdingStatus: pick(files, roles, "holdingStatus"),
     byStatus: pick(files, roles, "byStatus"),
     holdingBenefitType: pick(files, roles, "holdingBenefitType"),
+    glFileName: pickName(files, roles, "gl"),
+    benefitFileName: pickName(files, roles, "benefit"),
+    holdingStatusFileName: pickName(files, roles, "holdingStatus"),
+    byStatusFileName: pickName(files, roles, "byStatus"),
+    holdingBenefitTypeFileName: pickName(files, roles, "holdingBenefitType"),
     dropped,
     snapshot,
     horizonDate,

@@ -17,8 +17,16 @@ French copy and the file-to-input pipeline of the E*TRADE import view (§7.4 ste
 - `rolesOf(entries)`: roles of the admitted files. The snapshot pair goes principal then alternatif by name (order-independent).
 - `admittedFiles(entries)`: the admitted files only; the mapper input is built from these.
 - `inputFrom(files, roles, overrides, snapshot, horizonDate)`: the `EtradeInput` of the current roles. Files with no
-  role are not read; a set-aside file is echoed as `dropped` with the reason recognition gave it. The view passes admitted files only, so `dropped` is empty there.
+  role are not read; a set-aside file is echoed as `dropped` with the reason recognition gave it. The view passes admitted files only, so `dropped` is empty there. The picked slots are also stamped with their admitted file's name
+  (`glFileName` … `holdingBenefitTypeFileName`, additive; nothing stamped when a slot is not picked), so the mapper's
+  rejected[] entries carry the file the parse read.
 - `overrideKey(signature, header)`: the mapper's `columnOverrides` key (etrade.md, M3).
 - `todayIso(now)`: local calendar date, used as the default horizon (UI state; the mapper still receives it).
 - `RESIDUAL_LABEL`: the French labels of the §5.7 residual taxonomy (`derived-residual`, `unreconciled`, `manual-price`); `manual-price` reads « prix de vente après horizon : hypothèse au prix comptable actuel, modifiable ».
-- `rejectedLabel(entry)`: the rejected[] convention (etrade.md): a lot rejection by lot key, a snapshot rejection, a row rejection by sheet and row.
+- `rejectedLabel(entry)`: the rejected[] convention (etrade.md), source-keyed for the gate: the admitted file
+  (`entry.fileName`, when the mapper stamped one), then the mapped sheet (`entry.sheet`, with a view fallback when
+  empty) plus `, ligne <n>` when the mapper carried a source-file line. `view: "lot"` reads « Lot … » (the lot key
+  already) and `view: "holding"` reads « <fichier> — Instantané de détention (…) ». Two rejections of one sheet
+  stay distinct — including the same sheet name from two admitted files (e.g. `Blocked` in both holding files, or
+  `Restricted Stock` on both the benefit and the holding-by-benefit-type sides) — so one Z2 acknowledgement never
+  clears another row (W3 review 5.2; the two-file limitation is lifted by the additive `fileName` stamp).

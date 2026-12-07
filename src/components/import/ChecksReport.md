@@ -9,3 +9,8 @@ the residuals) sits in the closed « Données lues dans les fichiers » zone (`R
 rows and conflicts) is the closed « Lignes rejetées et conflits (r / c) » zone of the completion, with its count badge and
 the line that says the information is in the files but malformed or contradicted (the tool does not guess). `keptConflicts` / `droppedLinesOf` are the shared filters: the summary and the zone badge count the same conflicts. `part` is required:
 the no-`part` branch was production-dead and is removed.
+
+W3 (W1 review minor): each rejected/conflict row carries `line-rejected-<n>` / `line-conflict-<n>` (with `tabIndex={-1}`),
+numbered from the same `result.rejected` / `keptConflicts(result)` lists `gate.ts` maps, so the Z2 links resolve. The
+`rejectedLabel` shape is source-keyed (admitted file, sheet plus the mapper's source line when present), so the Z4 text names
+each rejected row distinctly, e.g. « Lot Vendus, ligne 12 » or « detention-alternative.xlsx — Instantané de détention (Blocked), ligne 2 ».

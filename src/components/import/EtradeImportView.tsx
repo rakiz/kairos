@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { mapEtradeWorkbooks, holdingIdentities, type EtradeImportResult } from "../../io/etrade";
 import {
   admitFiles, admittedFiles, inputFrom, PRIVACY_NOTICE, recognitionsOf, rolesOf, todayIso,
-  type Field, type FieldEntry, type IngestedFile,
+  type Field, type FieldEntry, type IngestedFile, type Roles,
 } from "../../io/importInput";
 import { isIsoDate } from "../../util/guards";
 import ImportField from "./ImportField";
@@ -33,6 +33,43 @@ interface EtradeImportViewProps {
 
 const KICKER = "font-sans text-label font-semibold tracking-[0.14em] text-ink-muted uppercase";
 const INPUT = "mt-1 border-0 border-b border-ink bg-transparent px-0 py-1.5 font-serif text-table text-ink tabular";
+const TOGGLE = "border-b border-ink pb-px font-sans text-label font-semibold uppercase tracking-[0.14em] text-ink";
+
+interface FileDropsProps {
+  entries: FieldEntry[];
+  roles: Roles;
+  count: number;
+  canCollapse: boolean;
+  collapsed: boolean;
+  onToggle: () => void;
+  onRead: (field: Field, files: Omit<IngestedFile, "id">[]) => void;
+}
+
+// Z1 (rev 2.1 §3 A): once both required files are admitted, only the three drops fold away; the toggle re-opens them.
+function FileDrops({ entries, roles, count, canCollapse, collapsed, onToggle, onRead }: FileDropsProps) {
+  // The drops stay mounted while collapsed: an in-flight file read must still reach the pipeline when it settles.
+  const drops = (
+    <>
+      <ImportField field="gl" required entries={entries.filter((entry) => entry.field === "gl")} roles={roles} onRead={(files) => onRead("gl", files)} />
+      <ImportField field="benefit" required entries={entries.filter((entry) => entry.field === "benefit")} roles={roles} onRead={(files) => onRead("benefit", files)} />
+      <ImportField field="snapshot" required={false} entries={entries.filter((entry) => entry.field === "snapshot")} roles={roles} onRead={(files) => onRead("snapshot", files)} />
+    </>
+  );
+  return (
+    <>
+      <div hidden={!collapsed} className="flex flex-wrap items-baseline gap-4">
+        {collapsed && (
+          <>
+            <p className="m-0 font-serif text-note text-ink">{`Fichiers : ${count} reconnus.`}</p>
+            <button type="button" aria-expanded={false} className={TOGGLE} onClick={onToggle}>Modifier les fichiers</button>
+          </>
+        )}
+      </div>
+      <div hidden={collapsed}>{drops}</div>
+      {canCollapse && !collapsed && <button type="button" aria-expanded className={TOGGLE} onClick={onToggle}>Modifier les fichiers</button>}
+    </>
+  );
+}
 
 // Import pipeline (§7.4 steps 1-6): each field takes its files, every file is admitted or rejected by its field's gate,
 // the admitted files are mapped by the pure mapper and reported. The mapper runs on every change; nothing is committed here.
@@ -42,9 +79,12 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
   const [chosenSnapshot, setChosenSnapshot] = useState("");
   const [horizonDate, setHorizonDate] = useState(() => todayIso());
   const [demoLoaded, setDemoLoaded] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const nextId = useRef(1);
 
   const admitted = useMemo(() => admittedFiles(entries), [entries]);
+  const bothAdmitted = entries.some((entry) => entry.field === "gl" && entry.reject === null)
+    && entries.some((entry) => entry.field === "benefit" && entry.reject === null);
   const roles = rolesOf(entries);
   const recognitions = useMemo(() => recognitionsOf(admitted), [admitted]);
   const identities = holdingIdentities(inputFrom(admitted, roles, overrides, "", horizonDate));
@@ -90,9 +130,15 @@ export default function EtradeImportView({ fx, completionSlot, demo }: EtradeImp
         </p>
       )}
       <p className="font-serif text-note text-ink-muted">{PRIVACY_NOTICE}</p>
-      <ImportField field="gl" required entries={entries.filter((entry) => entry.field === "gl")} roles={roles} onRead={(files) => addFiles("gl", files)} />
-      <ImportField field="benefit" required entries={entries.filter((entry) => entry.field === "benefit")} roles={roles} onRead={(files) => addFiles("benefit", files)} />
-      <ImportField field="snapshot" required={false} entries={entries.filter((entry) => entry.field === "snapshot")} roles={roles} onRead={(files) => addFiles("snapshot", files)} />
+      <FileDrops
+        entries={entries}
+        roles={roles}
+        count={admitted.length}
+        canCollapse={bothAdmitted}
+        collapsed={bothAdmitted && !filesOpen}
+        onToggle={() => setFilesOpen((open) => !open)}
+        onRead={addFiles}
+      />
       <label className={`${KICKER} mt-6 block`}>
         Date d'horizon
         <input type="date" className={INPUT} value={horizonDate} onChange={(event) => setHorizonDate(event.target.value)} />
